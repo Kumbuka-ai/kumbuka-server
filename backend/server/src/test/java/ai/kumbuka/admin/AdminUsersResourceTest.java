@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.erasure.MemberErasureService;
@@ -27,9 +33,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Verifies the /api/users surface: routing, auth gates, request shape,
- * delegation to {@link KeycloakAdminService}. Real Keycloak interaction
- * is exercised in Phase 11 via Testcontainers; here we mock the service.
+ * Verifies the /api/users surface: routing, the declared permissions under the
+ * catalogue roles ({@code owner} and {@code administration} reach every
+ * method, a content role such as {@code memory-reader} is refused with 403),
+ * request shape, delegation to {@link KeycloakAdminService}. Real Keycloak
+ * interaction is exercised in Phase 11 via Testcontainers; here we mock the
+ * service. The role values {@code member} and {@code admin} in the bodies are
+ * the values written into the identity provider, not roles of the caller.
  */
 @QuarkusTest
 class AdminUsersResourceTest {
@@ -42,7 +52,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void list_returnsKeycloakUsers() {
         when(keycloak.listUsers()).thenReturn(List.of(
             new KeycloakUser("k1", "alice", "alice@kumbuka.ai", "Alice", "Smith", "admin", "active", Instant.now()),
@@ -58,20 +68,33 @@ class AdminUsersResourceTest {
                 .body("[1].status", equalTo("invited"));
     }
 
-    // ---------- P0 read-authz: roster is admin-only ---------------------------
+    // ---------- read-authz: the roster needs platform.member.read -------------
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void list_asMember_isForbidden() {
-        // The full roster (email/role/status) must never reach a plain member.
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void list_asContentRoleOnly_isForbidden() {
+        // The full roster (email/role/status) must never reach a caller
+        // without platform.member.read.
         given()
             .when().get("/api/users")
             .then().statusCode(403);
+
+        verify(keycloak, org.mockito.Mockito.never()).listUsers();
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void directory_asMember_returnsNamesOnly_noPii() {
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void directory_asContentRoleOnly_isForbidden() {
+        given()
+            .when().get("/api/users/directory")
+            .then().statusCode(403);
+
+        verify(keycloak, org.mockito.Mockito.never()).listUsers();
+    }
+
+    @Test
+    @TestSecurity(user = "admin-sub", roles = {"administration"})
+    void directory_asAdministration_returnsNamesOnly_noPii() {
         when(keycloak.listUsers()).thenReturn(List.of(
             new KeycloakUser("k1", "alice", "alice@kumbuka.ai", "Alice", "Smith", "admin", "active", Instant.EPOCH),
             new KeycloakUser("k2", "bob", "bob@kumbuka.ai", "Bob", "Jones", "member", "invited", Instant.EPOCH)
@@ -84,15 +107,15 @@ class AdminUsersResourceTest {
                 .body("$", hasSize(2))
                 .body("[0].subject", equalTo("k1"))
                 .body("[0].displayName", equalTo("Alice Smith"))
-                // PII is NOT projected for members
+                // PII is NOT projected by the directory
                 .body("[0].email", nullValue())
                 .body("[0].role", nullValue())
                 .body("[0].status", nullValue());
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
-    void directory_asAdmin_isAllowed() {
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
+    void directory_asOwner_isAllowed() {
         when(keycloak.listUsers()).thenReturn(List.of(
             new KeycloakUser("k1", "alice", "alice@kumbuka.ai", "Alice", "Smith", "admin", "active", Instant.EPOCH)
         ));
@@ -104,8 +127,8 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void invite_asMember_isForbidden() {
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void invite_asContentRoleOnly_isForbidden() {
         given()
             .contentType(ContentType.JSON)
             .body("""
@@ -116,7 +139,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_asAdmin_delegatesToKeycloak() {
         when(keycloak.invite(anyString(), anyString(), anyString(), anyString()))
             .thenReturn(new KeycloakUser("k3", "new", "new@kumbuka.ai",
@@ -139,7 +162,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_rejectsInvalidRole() {
         given()
             .contentType(ContentType.JSON)
@@ -151,7 +174,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void update_enable_delegatesToKeycloak() {
         when(keycloak.findById("k1")).thenReturn(
             new KeycloakUser("k1", "alice", "alice@kumbuka.ai",
@@ -169,7 +192,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_blankEmail_rejectsAs400() {
         given()
             .contentType(ContentType.JSON)
@@ -181,7 +204,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_nullEmail_rejectsAs400() {
         given()
             .contentType(ContentType.JSON)
@@ -193,10 +216,10 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_nullRole_defaultsToMember() {
-        // Role defaults to 'member' when omitted (the @RolesAllowed gate is
-        // already satisfied; this is just the body shape).
+        // Role defaults to 'member' when omitted (the declared permission is
+        // held by the owner; this is just the body shape).
         when(keycloak.invite(anyString(), any(), any(), eq("member")))
             .thenReturn(new KeycloakUser("k", "u", "u@x", null, null, "member", "invited", Instant.now()));
 
@@ -212,7 +235,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void invite_emailIsTrimmed_beforeForwarding() {
         when(keycloak.invite(eq("u@x"), any(), any(), anyString()))
             .thenReturn(new KeycloakUser("k", "u", "u@x", null, null, "member", "invited", Instant.now()));
@@ -230,7 +253,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void update_invalidRole_rejectsAs400() {
         given()
             .contentType(ContentType.JSON)
@@ -244,7 +267,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void update_roleOnly_delegatesUpdateRole_andNotUpdateEnabled() {
         when(keycloak.findById("k1")).thenReturn(
             new KeycloakUser("k1", "alice", "alice@x", null, null, "admin", "active", Instant.now()));
@@ -262,7 +285,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void update_roleAndEnabled_bothDelegated() {
         when(keycloak.findById("k1")).thenReturn(
             new KeycloakUser("k1", "alice", "alice@x", null, null, "member", "active", Instant.now()));
@@ -280,7 +303,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void update_emptyBody_returnsUserUnchanged_noDelegation() {
         // Empty PATCH body: nothing to change, but the endpoint still re-reads
         // and returns the current view. Both update methods stay quiet.
@@ -300,7 +323,7 @@ class AdminUsersResourceTest {
     // ---------- mute ----------------------------------------------
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void mute_thenUnmute_persistsAndReadsBack() {
         KeycloakUser u = new KeycloakUser("mute-target", "bob", "bob@x", "Bob", "Jones", "member", "active", Instant.now());
         when(keycloak.findById("mute-target")).thenReturn(u);
@@ -331,8 +354,8 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void mute_asMember_isForbidden() {
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void mute_asContentRoleOnly_isForbidden() {
         given().contentType(ContentType.JSON).body("""
                 {"muted": true}
                 """)
@@ -343,7 +366,7 @@ class AdminUsersResourceTest {
     // ---------- erasure (rev., team-admin primary path) --------------
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void erase_happyPath_tombstonesDeletesAndReturnsCounts() {
         when(keycloak.findById("erase-1"))
             .thenReturn(user("erase-1", "victim@kumbuka.ai", "member", "active"));
@@ -371,7 +394,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void erase_keycloakDeleteFails_reportsKcRemovedFalse_doesNotUndoPurge() {
         when(keycloak.findById("erase-kc"))
             .thenReturn(user("erase-kc", "victim@kumbuka.ai", "member", "active"));
@@ -397,7 +420,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void erase_typedConfirmMismatch_rejectsAndDoesNotPurge() {
         when(keycloak.findById("erase-2"))
             .thenReturn(user("erase-2", "victim@kumbuka.ai", "member", "active"));
@@ -415,7 +438,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "self-admin", roles = {"admin"})
+    @TestSecurity(user = "self-admin", roles = {"owner"})
     void erase_self_isRejected() {
         when(keycloak.findById("self-admin"))
             .thenReturn(user("self-admin", "me@kumbuka.ai", "admin", "active"));
@@ -432,7 +455,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void erase_lastAdmin_isRejected() {
         when(keycloak.findById("only-admin"))
             .thenReturn(user("only-admin", "boss@kumbuka.ai", "admin", "active"));
@@ -451,8 +474,8 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void erase_asMember_isForbidden() {
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void erase_asContentRoleOnly_isForbidden() {
         given()
             .contentType(ContentType.JSON)
             .body("""
@@ -467,7 +490,7 @@ class AdminUsersResourceTest {
     // ---------- invite lifecycle (re-invite / cancel) ------------------------
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void resendInvite_invitedMember_delegates() {
         when(keycloak.findById("inv-1"))
             .thenReturn(user("inv-1", "pending@kumbuka.ai", "member", "invited"));
@@ -479,7 +502,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void resendInvite_activeMember_rejectedAs400() {
         when(keycloak.findById("act-1"))
             .thenReturn(user("act-1", "active@kumbuka.ai", "member", "active"));
@@ -491,7 +514,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void cancelInvite_invitedMember_deletesKcUser() {
         when(keycloak.findById("inv-2"))
             .thenReturn(user("inv-2", "pending2@kumbuka.ai", "member", "invited"));
@@ -503,7 +526,7 @@ class AdminUsersResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void cancelInvite_activeMember_rejectedAs409() {
         when(keycloak.findById("act-2"))
             .thenReturn(user("act-2", "active2@kumbuka.ai", "member", "active"));

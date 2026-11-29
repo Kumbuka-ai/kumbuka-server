@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -26,7 +32,7 @@ import static org.hamcrest.Matchers.equalTo;
 class AuthLoginResourceTest {
 
     @Test
-    @TestSecurity(user = "u", roles = {"admin"})
+    @TestSecurity(user = "u", roles = {"owner"})
     void endpoint_redirectsToReturnTo_when_safe() {
         given()
             .redirects().follow(false)
@@ -37,7 +43,7 @@ class AuthLoginResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"admin"})
+    @TestSecurity(user = "u", roles = {"owner"})
     void endpoint_fallsBackToRoot_when_returnToIsUnsafe() {
         given()
             .redirects().follow(false)
@@ -48,7 +54,7 @@ class AuthLoginResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"admin"})
+    @TestSecurity(user = "u", roles = {"owner"})
     void endpoint_fallsBackToRoot_when_returnToOmitted() {
         given()
             .redirects().follow(false)

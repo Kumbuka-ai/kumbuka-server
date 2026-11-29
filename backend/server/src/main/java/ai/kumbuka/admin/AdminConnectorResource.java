@@ -1,10 +1,17 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 import ai.kumbuka.tenancy.TenantBound;
 
 import ai.kumbuka.config.MemoryConfig;
 import ai.kumbuka.keycloak.KeycloakAdminService;
+import ai.kumbuka.security.quarkus.ScopelessPermission;
+import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.transaction.Transactional;
@@ -18,7 +25,9 @@ import jakarta.ws.rs.core.MediaType;
  *
  * <p><strong>CE</strong>: a single confidential connector client
  * ({@code kumbuka-connector}) with a rotatable secret — the resource surfaces
- * the client_id + masked secret and lets admins rotate it.
+ * the client_id + masked secret and lets a caller holding
+ * {@code platform.tenant.configure} rotate it; reading the card needs
+ * {@code platform.tenant.read}.
  *
  * <p><strong>The endpoint it names is no longer the core's.</strong> The card
  * used to fall back to {@code publicBaseUrl + /mcp} whenever no URL template
@@ -61,7 +70,8 @@ public class AdminConnectorResource {
     public record RotateResult(String clientSecretMasked) {}
 
     @GET
-    @RolesAllowed({"admin", "member"})
+    @PermissionsAllowed(value = PlatformPermission.TENANT_READ + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public ConnectorView get() {
         String template = config.mcpPublicUrlTemplate().orElse("");
         // Null on CE: this service no longer serves a connector endpoint and
@@ -70,7 +80,7 @@ public class AdminConnectorResource {
         String clientId = resolveClientId(config.connectorClientId());
         // SaaS: the connector secret is provider-managed (rendered into the
         // realm config), so it is never exposed from the team console. CE keeps
-        // a rotatable, admin-visible masked secret.
+        // a rotatable masked secret on the card.
         String secretMasked = isSaas(template)
             ? null
             : keycloak.getConnectorSecretMasked(config.connectorClientId());
@@ -120,7 +130,8 @@ public class AdminConnectorResource {
     // documentation should reflect the slash form.
     @POST
     @Path("/secret/rotate")
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.TENANT_CONFIGURE + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public RotateResult rotate() {
         // SaaS: the connector secret is provider-managed, so there is nothing
         // for a team to rotate from the console.

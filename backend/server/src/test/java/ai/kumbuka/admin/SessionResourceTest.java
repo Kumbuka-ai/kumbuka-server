@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.keycloak.KeycloakAdminService;
@@ -59,7 +65,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-alice", roles = {"member"})
+    @TestSecurity(user = "sub-alice", roles = {"memory-reader"})
     void me_asMember_returnsSubjectRoleAndAccountUrl() {
         given()
             .when().get("/api/auth/me")
@@ -83,10 +89,11 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-root", roles = {"admin", "member"})
-    void me_withAdminRole_isAdminNotMember() {
-        // Role precedence: admin wins when both are present (single string in
-        // the response, not an array).
+    @TestSecurity(user = "sub-root", roles = {"owner", "memory-reader"})
+    void me_withOwnerRole_isLabelledAdminNotMember() {
+        // The label is projected from the facts of the call: a caller holding
+        // platform.tenant.read (owner, administration) is shown as admin
+        // (single string in the response, not an array).
         given()
             .when().get("/api/auth/me")
             .then()
@@ -95,7 +102,29 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-no-email", roles = {"member"})
+    @TestSecurity(user = "sub-administration", roles = {"administration"})
+    void me_withAdministrationRole_isLabelledAdmin() {
+        given()
+            .when().get("/api/auth/me")
+            .then()
+                .statusCode(200)
+                .body("role", equalTo("admin"));
+    }
+
+    @Test
+    @TestSecurity(user = "sub-transitional", roles = {"admin", "member"})
+    void me_withTheTransitionalRolesOnly_isLabelledMember() {
+        // admin and member grant no permission of this service any more, so the
+        // console shows such a caller as a member.
+        given()
+            .when().get("/api/auth/me")
+            .then()
+                .statusCode(200)
+                .body("role", equalTo("member"));
+    }
+
+    @Test
+    @TestSecurity(user = "sub-no-email", roles = {"memory-reader"})
     void me_withoutEmailClaim_returnsNullEmailAndDisplayName() {
         // displayName walks account.displayName → name → preferred_username →
         // email; @TestSecurity populates no claims and the mocked KC profile is
@@ -127,7 +156,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-patch", roles = {"member"})
+    @TestSecurity(user = "sub-patch", roles = {"memory-reader"})
     void updateMe_setsDisplayName_thenReadBack() {
         // S018: PATCH now lazily provisions the caller's row (no pre-existing
         // row needed) and the write round-trips — was a silent no-op before.
@@ -151,7 +180,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "57ef0fe1-sub", roles = {"member"})
+    @TestSecurity(user = "57ef0fe1-sub", roles = {"memory-reader"})
     void me_provisionsRowAndSeedsDisplayNameFromKeycloak() {
         // S018 root case: invited member with NO user_account row. me() must
         // provision the row keyed by the sub and seed the display name from the
@@ -169,7 +198,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-backfill", roles = {"member"})
+    @TestSecurity(user = "sub-backfill", roles = {"memory-reader"})
     void me_backfillsBlankDisplayNameFromKeycloak() {
         // Existing row with no name (pre-S018 provisioning) → backfill from KC.
         seed.setMuted("sub-backfill", false);   // creates the row, display_name blank
@@ -184,7 +213,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-kcdown", roles = {"member"})
+    @TestSecurity(user = "sub-kcdown", roles = {"memory-reader"})
     void me_whenKeycloakUnreachable_stillReturns200() {
         // KC lookup is best-effort: a failure must not break the session view.
         when(keycloak.findById(anyString())).thenThrow(new RuntimeException("kc down"));
@@ -198,7 +227,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-x", roles = {"member"})
+    @TestSecurity(user = "sub-x", roles = {"memory-reader"})
     void updateMe_nullDisplayName_isTolerated() {
         // displayName=null means "no change" (clearing it is not a supported
         // operation here). The endpoint returns the current session view.
@@ -210,7 +239,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-locale", roles = {"member"})
+    @TestSecurity(user = "sub-locale", roles = {"memory-reader"})
     void updateMe_setsSupportedLocale_thenReadsBack() {
         seed.setMuted("sub-locale", false);   // ensure the account row exists
 
@@ -233,7 +262,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-badlocale", roles = {"member"})
+    @TestSecurity(user = "sub-badlocale", roles = {"memory-reader"})
     void updateMe_unsupportedLocale_returns400() {
         seed.setMuted("sub-badlocale", false);   // row exists, so validation runs
 
@@ -249,7 +278,7 @@ class SessionResourceTest {
     // --- onboarding-wizard state (V15) -------
 
     @Test
-    @TestSecurity(user = "sub-onb-default", roles = {"member"})
+    @TestSecurity(user = "sub-onb-default", roles = {"memory-reader"})
     void me_freshAccount_onboardingDefaultsToNotDismissed() {
         // A fresh account (V15 defaults) must report the wizard as not dismissed,
         // step 0 — so first login opens it.
@@ -262,7 +291,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-onb-rt", roles = {"member"})
+    @TestSecurity(user = "sub-onb-rt", roles = {"memory-reader"})
     void updateMe_onboardingDismissed_roundTrips() {
         seed.setMuted("sub-onb-rt", false);   // ensure the account row exists
 
@@ -287,7 +316,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-onb-isolation", roles = {"member"})
+    @TestSecurity(user = "sub-onb-isolation", roles = {"memory-reader"})
     void onboarding_isPerUser_otherAccountUnaffected() {
         // Per-user (keyed by KC sub): this account never dismissed, so it still
         // defaults — independent of the sub-onb-rt account that did dismiss.
@@ -301,7 +330,7 @@ class SessionResourceTest {
     // --- UI presentation settings (V18): typed field, field-wise merge ---------
 
     @Test
-    @TestSecurity(user = "sub-set-default", roles = {"member"})
+    @TestSecurity(user = "sub-set-default", roles = {"memory-reader"})
     void me_freshAccount_settingsPresentAndUnset() {
         // A fresh account carries the settings object with every field unset
         // (null) — the console applies its defaults (surfaces expanded). The
@@ -316,7 +345,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-merge", roles = {"member"})
+    @TestSecurity(user = "sub-set-merge", roles = {"memory-reader"})
     void updateMe_settingsPartialUpdates_bothValuesSurvive() {
         // THE merge guarantee: two consecutive partial updates (two open tabs,
         // each saving a different surface) must both survive. A whole-object
@@ -370,7 +399,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-false", roles = {"member"})
+    @TestSecurity(user = "sub-set-false", roles = {"memory-reader"})
     void updateMe_settingsExplicitFalse_isAWrite_notANoop() {
         // Boolean, not boolean: "set to false" must be distinguishable from
         // "not sent". Collapse then expand — the expand (false) must stick.
@@ -396,7 +425,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-unknown", roles = {"member"})
+    @TestSecurity(user = "sub-set-unknown", roles = {"memory-reader"})
     void updateMe_settingsUnknownField_returns400() {
         // The boundary is typed: an unknown field is a typed reject — never
         // ignored, never stored. This is what keeps the field from rotting
@@ -421,7 +450,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-type", roles = {"member"})
+    @TestSecurity(user = "sub-set-type", roles = {"memory-reader"})
     void updateMe_settingsWrongType_returns400() {
         seed.setMuted("sub-set-type", false);
 
@@ -455,7 +484,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-isolation", roles = {"member"})
+    @TestSecurity(user = "sub-set-isolation", roles = {"memory-reader"})
     void settings_arePerUser_otherAccountUnaffected() {
         // Per-user (keyed by KC sub): this account never collapsed anything,
         // independent of the accounts above that did.
@@ -468,7 +497,7 @@ class SessionResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "sub-set-onb", roles = {"member"})
+    @TestSecurity(user = "sub-set-onb", roles = {"memory-reader"})
     void updateMe_settingsWrite_leavesOnboardingUntouched() {
         // The settings field rides beside the onboarding columns; writing one
         // must never disturb the other.

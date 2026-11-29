@@ -9,9 +9,15 @@ package ai.kumbuka.security.quarkus;
 import ai.kumbuka.security.contract.Refusal;
 import org.jboss.logging.Logger;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.StringJoiner;
+
 /**
  * The binding's only logger. A line names the declared permission, the reason
- * and, for a scope outside the set, the slug the call addressed; it never
+ * and, for a scope outside the set, the slug the call addressed, or, for a
+ * failing facts source, the classes of the failure; it never
  * names the subject, the actor or anything else that identifies the caller,
  * and nothing here counts per identity.
  */
@@ -22,8 +28,29 @@ final class SecurityLog {
     private static final String SCOPE_OUTSIDE_SET =
             "refused: permission %s, scope slug %s, reason %s; answered as a scope that does not exist";
     private static final String REFUSED = "refused: permission %s, reason %s";
+    private static final String FACTS_SOURCE_FAILED =
+            "refused: the facts source failed (%s); the call is answered as unauthenticated";
 
     private SecurityLog() {
+    }
+
+    /**
+     * The one place a failing facts source is written: one line per refused
+     * call, naming the classes of the exception and of its causes, never their
+     * messages, which may carry what the source read. WARN, because the caller
+     * sees an authentication challenge and nothing of the reason.
+     */
+    static void factsSourceFailed(RuntimeException failure) {
+        LOG.warnf(FACTS_SOURCE_FAILED, classNames(failure));
+    }
+
+    private static String classNames(Throwable failure) {
+        StringJoiner names = new StringJoiner(" <- ");
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable t = failure; t != null && seen.add(t); t = t.getCause()) {
+            names.add(t.getClass().getName());
+        }
+        return names.toString();
     }
 
     /**

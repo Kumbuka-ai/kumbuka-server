@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.domain.Scope;
@@ -33,9 +39,11 @@ import static org.mockito.Mockito.when;
  *
  * Locks down:
  *   - listShared() never surfaces PRIVATE entries
- *   - POST honours the team's createScopes policy at runtime: a
- *     member-rolled caller is rejected when ADMINS-only is configured,
- *     even though @RolesAllowed lets them past the gate
+ *   - every method answers the catalogue roles of the administration
+ *     ({@code owner}, {@code administration}) and refuses a caller with a
+ *     content role only ({@code memory-reader}) with 403
+ *   - POST is decided by platform.scope.create alone: the team's
+ *     createScopes setting opens nobody the access and closes it for nobody
  *   - PATCH + archive reject /api/scopes/private addressing
  */
 @QuarkusTest
@@ -65,8 +73,8 @@ class AdminScopesResourceTest {
     // ---------- list ---------------------------------------------------------
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void list_member_returnsSharedScopes() {
+    @TestSecurity(user = "u", roles = {"administration"})
+    void list_administration_returnsSharedScopes() {
         Scope alpha = scope("alpha", ScopeKind.PROJECT, false);
         Scope global = scope("global", ScopeKind.GLOBAL, false);
         when(scopes.listShared()).thenReturn(List.of(global, alpha));
@@ -85,6 +93,16 @@ class AdminScopesResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void list_contentRoleOnly_isForbidden_andTheRepositoryIsNotRead() {
+        given()
+            .when().get("/api/scopes")
+            .then().statusCode(403);
+
+        verify(scopes, org.mockito.Mockito.never()).listShared();
+    }
+
+    @Test
     void list_unauthenticated_isBlocked() {
         given().when().get("/api/scopes").then().statusCode(401);
     }
@@ -92,8 +110,8 @@ class AdminScopesResourceTest {
     // ---------- create ------------------------------------------------------
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
-    void create_admin_returnsCreatedScope() {
+    @TestSecurity(user = "admin", roles = {"owner"})
+    void create_owner_returnsCreatedScope() {
         Scope created = scope("beta", ScopeKind.PROJECT, false);
         when(scopes.createProject(eq("beta"), eq("Beta"), any(), anyString())).thenReturn(created);
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
@@ -110,9 +128,8 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void create_memberWithAdminsOnlyPolicy_isRejected403() {
-        // Runtime policy gate kicks in EVEN THOUGH @RolesAllowed lets members past.
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void create_contentRoleOnlyWithAdminsOnlyPolicy_isRejected403() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
 
         given()
@@ -122,12 +139,49 @@ class AdminScopesResourceTest {
                 """)
             .when().post("/api/scopes")
             .then().statusCode(403);
+
+        verify(scopes, org.mockito.Mockito.never())
+            .createProject(anyString(), anyString(), any(), anyString());
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void create_memberWithMembersPolicy_succeeds() {
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void create_contentRoleOnlyWithMembersPolicy_isStillRejected403() {
+        // The createScopes setting stays a field and opens nobody the access:
+        // without platform.scope.create the call is refused before the body.
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.MEMBERS));
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""
+                {"slug": "delta", "name": "Delta"}
+                """)
+            .when().post("/api/scopes")
+            .then().statusCode(403);
+
+        verify(scopes, org.mockito.Mockito.never())
+            .createProject(anyString(), anyString(), any(), anyString());
+    }
+
+    @Test
+    @TestSecurity(user = "u", roles = {"admin"})
+    void create_transitionalAdminRoleOnly_isRejected403() {
+        when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""
+                {"slug": "zeta", "name": "Zeta"}
+                """)
+            .when().post("/api/scopes")
+            .then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "u", roles = {"administration"})
+    void create_administrationWithAdminsOnlyPolicy_succeeds() {
+        // platform.scope.create decides alone; the setting closes it for nobody.
+        when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
         Scope created = scope("delta", ScopeKind.PROJECT, false);
         when(scopes.createProject(eq("delta"), any(), any(), anyString())).thenReturn(created);
 
@@ -141,7 +195,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void create_blankSlug_rejectsAs400() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
 
@@ -155,7 +209,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void create_offShapeSlug_rejectsAs400_neverReachesTheRepository() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
 
@@ -175,7 +229,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void create_missingName_rejectsAs400() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
 
@@ -189,7 +243,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void create_trimsWhitespace_inSlugNameAndDescription() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
         Scope created = scope("eps", ScopeKind.PROJECT, false);
@@ -210,7 +264,7 @@ class AdminScopesResourceTest {
     // ---------- rename / archive --------------------------------------------
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void rename_existingShared_succeeds() {
         Scope alpha = scope("alpha", ScopeKind.PROJECT, false);
         when(scopes.requireBySlug("alpha")).thenReturn(alpha);
@@ -227,7 +281,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void rename_privateSlug_returns404() {
         Scope priv = scope("personal", ScopeKind.PRIVATE, false);
         when(scopes.requireBySlug("personal")).thenReturn(priv);
@@ -242,7 +296,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void archive_existingShared_returns204() {
         Scope alpha = scope("alpha", ScopeKind.PROJECT, false);
         when(scopes.requireBySlug("alpha")).thenReturn(alpha);
@@ -260,8 +314,8 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void archive_member_isForbidden() {
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void archive_contentRoleOnly_isForbidden() {
         given()
             .urlEncodingEnabled(false)
             .contentType(ContentType.JSON)
@@ -270,7 +324,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void archive_privateSlug_returns404() {
         Scope priv = scope("personal", ScopeKind.PRIVATE, false);
         when(scopes.requireBySlug("personal")).thenReturn(priv);
@@ -285,7 +339,7 @@ class AdminScopesResourceTest {
     // ---------- scope exceptions → typed 4xx (not 500) -----------
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void create_duplicateSlug_returns409_scopeExists() {
         when(settings.current()).thenReturn(withCreateScopes(CreateScopes.ADMINS));
         when(scopes.createProject(eq("beta"), any(), any(), anyString()))
@@ -303,7 +357,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void archive_unknownSlug_returns404_scopeNotFound() {
         when(scopes.requireBySlug("ghost"))
             .thenThrow(new ScopeRepository.ScopeNotFoundException("scope not found: ghost"));
@@ -318,7 +372,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void archive_fixedGlobalScope_returns409_scopeFixed() {
         Scope global = scope("global", ScopeKind.GLOBAL, false);
         when(scopes.requireBySlug("global")).thenReturn(global);
@@ -337,7 +391,7 @@ class AdminScopesResourceTest {
     // ---------- un-archive (admin-only, reversible) -------------
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void unarchive_existingArchivedShared_returns204() {
         Scope alpha = scope("alpha", ScopeKind.PROJECT, true);
         when(scopes.requireBySlug("alpha")).thenReturn(alpha);
@@ -352,8 +406,8 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void unarchive_member_isForbidden() {
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void unarchive_contentRoleOnly_isForbidden() {
         given()
             .urlEncodingEnabled(false)
             .contentType(ContentType.JSON)
@@ -362,7 +416,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void unarchive_privateSlug_returns404() {
         Scope priv = scope("personal", ScopeKind.PRIVATE, true);
         when(scopes.requireBySlug("personal")).thenReturn(priv);
@@ -375,7 +429,7 @@ class AdminScopesResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void unarchive_fixedGlobalScope_returns409_scopeFixed() {
         Scope global = scope("global", ScopeKind.GLOBAL, false);
         when(scopes.requireBySlug("global")).thenReturn(global);

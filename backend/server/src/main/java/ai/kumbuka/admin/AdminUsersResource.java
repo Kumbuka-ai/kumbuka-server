@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 import ai.kumbuka.tenancy.TenantBound;
 
@@ -7,8 +13,9 @@ import ai.kumbuka.domain.UserStatus;
 import ai.kumbuka.erasure.MemberErasureService;
 import ai.kumbuka.keycloak.KeycloakAdminService;
 import ai.kumbuka.keycloak.KeycloakAdminService.KeycloakUser;
+import ai.kumbuka.security.quarkus.ScopelessPermission;
+import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
@@ -34,6 +41,13 @@ import java.util.stream.Collectors;
  * (kumbuka-backend). The frontend never talks to Keycloak directly; user
  * provisioning happens here so {@code manage-users} stays scoped to the
  * single confidential client.
+ *
+ * <p>Every method declares the one permission it needs, and the binding's
+ * check decides it before the method runs; no method looks at a role of the
+ * caller. The role values {@code member} and {@code admin} below are the
+ * values this resource writes into the identity provider when it invites or
+ * changes an account, and the object rules (no self-erasure, never the last
+ * admin, the typed confirmation) are decided in the method bodies.
  */
 @TenantBound
 @Transactional
@@ -81,19 +95,18 @@ public class AdminUsersResource {
     ) {}
 
     /**
-     * Full team roster — emails, roles, status. ADMIN ONLY.
+     * Full team roster — emails, roles, status. Needs
+     * {@code platform.member.read}.
      *
-     * P0 read-authz fix: this was {@code {"admin","member"}}, which let any
-     * authenticated member enumerate the whole tenant roster (intra-tenant
-     * role-escalation recon — who the admins are, their emails). The roster is
-     * management data; members must not read it. Members that legitimately need
-     * to resolve author display names use {@link #directory()} instead, which
-     * returns names only — never email/role/status. Same lesson as the
-     * SESSION_012 cross-tenant leak, one layer in: every READ endpoint is part
-     * of the isolation surface, enforced server-side.
+     * The roster is management data: a caller without the permission must not
+     * enumerate it (intra-tenant role-escalation recon — who the admins are,
+     * their emails). {@link #directory()} returns names only — never
+     * email/role/status — under the same permission. Every READ endpoint is
+     * part of the isolation surface, enforced server-side.
      */
     @GET
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_READ + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public List<UserView> list() {
         Map<String, Boolean> mutedBySubject = mutedMap();
         return keycloak.listUsers().stream()
@@ -111,16 +124,16 @@ public class AdminUsersResource {
     }
 
     /**
-     * Narrow, member-safe projection of the tenant's users: {@code subject →
-     * displayName} only. Exists so the console can render authorship of shared
-     * entries (feed, scope lists, avatars) for members WITHOUT exposing the
-     * roster ({@link #list()} is admin-only). Deliberately omits email, role,
-     * status, and muted — a member sees teammate names (already visible via
-     * shared-entry authorship), nothing that enables role-escalation recon.
+     * Narrow projection of the tenant's users: {@code subject → displayName}
+     * only. Exists so the console can render authorship of shared entries
+     * (feed, scope lists, avatars) without the roster's detail. Deliberately
+     * omits email, role, status, and muted. Needs {@code platform.member.read},
+     * as {@link #list()} does.
      */
     @GET
     @Path("/directory")
-    @RolesAllowed({"admin", "member"})
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_READ + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public List<DirectoryEntry> directory() {
         return keycloak.listUsers().stream()
             .map(DirectoryEntry::from)
@@ -135,7 +148,8 @@ public class AdminUsersResource {
     }
 
     @POST
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_ADMIT + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public Response invite(InviteRequest req) {
         if (req.email() == null || req.email().isBlank()) {
             throw new BadRequestException("email is required");
@@ -157,7 +171,8 @@ public class AdminUsersResource {
 
     @PATCH
     @Path("/{id}")
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.ASSIGNMENT_UPDATE + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public UserView update(@PathParam("id") String id, UpdateUserRequest req) {
         if (req.role() != null) {
             if (!ROLE_MEMBER.equals(req.role()) && !ROLE_ADMIN.equals(req.role())) {
@@ -215,7 +230,8 @@ public class AdminUsersResource {
      */
     @POST
     @Path("/{id}/erase")
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_END + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public EraseResult erase(@PathParam("id") String id, EraseRequest req) {
         final String actor = identity.getPrincipal().getName();
         final KeycloakUser target = keycloak.findById(id);   // 404 if cross-tenant/unknown
@@ -260,7 +276,8 @@ public class AdminUsersResource {
     @POST
     @Path("/{id}/resend-invite")
     @Consumes(MediaType.WILDCARD)   // bodyless action; don't require a JSON content-type
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_ADMIT + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public Response resendInvite(@PathParam("id") String id) {
         KeycloakUser u = keycloak.findById(id);
         if (!STATUS_INVITED.equals(u.status())) {
@@ -277,7 +294,8 @@ public class AdminUsersResource {
      */
     @DELETE
     @Path("/{id}")
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.MEMBER_ADMIT + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public Response cancelInvite(@PathParam("id") String id) {
         final String actor = identity.getPrincipal().getName();
         KeycloakUser u = keycloak.findById(id);

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.domain.GovernanceAudit;
@@ -18,9 +24,10 @@ import static org.hamcrest.Matchers.equalTo;
 
 /**
  * the console (admin REST) surface of scope-lock,
- * end-to-end through a real HTTP dispatch so {@code @RolesAllowed} role gating,
- * the admin-only flip, the governance-audit events and the serialized lock flag
- * are all exercised the way the team console drives them.
+ * end-to-end through a real HTTP dispatch so the declared permission
+ * ({@code platform.scope.update}, decided by the binding's check on the facts
+ * of the call), the governance-audit events and the serialized lock flag are
+ * all exercised the way the team console drives them.
  *
  * <p>What the lock <em>refuses</em> — a write into a locked scope — was
  * exercised here and on the MCP wire until the memory engine left the core.
@@ -56,21 +63,35 @@ class ScopeLockRestIT {
             .toList();
     }
 
-    // ---- 6. member :lock → 403 (admin-only @RolesAllowed) ------------------
+    // ---- 6. a content role :lock → 403, the flag stays (platform.scope.update) --
     @Test
-    @TestSecurity(user = "m", roles = {"member"})
-    void member_lock_returns403() {
+    @TestSecurity(user = "m", roles = {"memory-reader"})
+    void contentRole_lock_returns403_andLeavesTheFlag() {
         given()
             .urlEncodingEnabled(false)
             .contentType(ContentType.JSON)
             .when().post("/api/scopes/sl-rest-open:lock")
             .then().statusCode(403);
+        assertThat(support.isLocked("sl-rest-open")).isFalse();
+        assertThat(auditFor("scope.lock", "sl-rest-open")).isEmpty();
     }
 
-    // ---- 6. admin :lock then :unlock → 204 each; flag flips; both audited ---
+    // ---- the transitional realm role admin grants nothing here → 403 ----------
     @Test
-    @TestSecurity(user = "admin-tog", roles = {"admin"})
-    void admin_lock_then_unlock_flipsFlag_andAuditsBothDirections() {
+    @TestSecurity(user = "m", roles = {"admin"})
+    void transitionalAdminRole_lock_returns403_andLeavesTheFlag() {
+        given()
+            .urlEncodingEnabled(false)
+            .contentType(ContentType.JSON)
+            .when().post("/api/scopes/sl-rest-open:lock")
+            .then().statusCode(403);
+        assertThat(support.isLocked("sl-rest-open")).isFalse();
+    }
+
+    // ---- 6. administration :lock then :unlock → 204 each; flag flips; both audited
+    @Test
+    @TestSecurity(user = "admin-tog", roles = {"administration"})
+    void administration_lock_then_unlock_flipsFlag_andAuditsBothDirections() {
         given()
             .urlEncodingEnabled(false)
             .contentType(ContentType.JSON)
@@ -94,8 +115,8 @@ class ScopeLockRestIT {
 
     // ---- :lock on the private slug → 404 (admin code paths never reach private, P1) ----
     @Test
-    @TestSecurity(user = "a", roles = {"admin"})
-    void admin_lock_privateSlug_returns404() {
+    @TestSecurity(user = "a", roles = {"owner"})
+    void owner_lock_privateSlug_returns404() {
         given()
             .urlEncodingEnabled(false)
             .contentType(ContentType.JSON)
@@ -105,7 +126,7 @@ class ScopeLockRestIT {
 
     // ---- ScopeView.locked is serialized (drives the console lock icon) -----
     @Test
-    @TestSecurity(user = "a", roles = {"admin"})
+    @TestSecurity(user = "a", roles = {"owner"})
     void scopeListing_serializesLockedField() {
         given()
             .when().get("/api/scopes")

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.domain.Scope;
@@ -53,8 +59,8 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void get_member_returnsSettingsView() {
+    @TestSecurity(user = "u", roles = {"administration"})
+    void get_administration_returnsSettingsView() {
         given()
             .when().get("/api/settings")
             .then()
@@ -66,13 +72,19 @@ class AdminSettingsResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void get_contentRoleOnly_isForbidden() {
+        given().when().get("/api/settings").then().statusCode(403);
+    }
+
+    @Test
     void get_unauthenticated_isBlocked() {
         given().when().get("/api/settings").then().statusCode(401);
     }
 
     @Test
-    @TestSecurity(user = "u", roles = {"member"})
-    void update_member_isForbidden() {
+    @TestSecurity(user = "u", roles = {"memory-reader"})
+    void update_contentRoleOnly_isForbidden_andChangesNothing() {
         given()
             .contentType(ContentType.JSON)
             .body("""
@@ -80,10 +92,12 @@ class AdminSettingsResourceTest {
                 """)
             .when().patch("/api/settings")
             .then().statusCode(403);
+
+        org.assertj.core.api.Assertions.assertThat(ts.getCreateScopes()).isEqualTo(CreateScopes.ADMINS);
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_createScopes_isPersistedAndReflected() {
         when(resolver.resolve()).thenReturn(
             new Resolved(WritePolicy.ASK, WritePolicy.ASK, DefaultScopeStatus.OK, null));
@@ -100,7 +114,7 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_writePolicyProjectWithoutDefaultScope_rejectsAs400() {
         given()
             .contentType(ContentType.JSON)
@@ -112,7 +126,7 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_writePolicyProjectWithArchivedDefaultScope_rejectsAs400() {
         Scope archived = new Scope();
         archived.id = UUID.randomUUID();
@@ -131,7 +145,7 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_writePolicyProjectWithPrivateDefaultScope_rejectsAs400() {
         // The default scope must be a PROJECT — private/global can't be elected.
         Scope priv = new Scope();
@@ -151,7 +165,7 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_writePolicyProjectWithValidScope_setsDefaultScopeId() {
         UUID scopeId = UUID.randomUUID();
         Scope alpha = new Scope();
@@ -179,7 +193,7 @@ class AdminSettingsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin", roles = {"admin"})
+    @TestSecurity(user = "admin", roles = {"owner"})
     void update_writePolicyGlobal_clearsDefaultScopeId() {
         // Switching away from PROJECT clears defaultScopeId. The resolver returns
         // the new state.

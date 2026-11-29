@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 import ai.kumbuka.tenancy.TenantBound;
 
@@ -6,20 +12,23 @@ import ai.kumbuka.admin.dto.AdminDtos.OverviewView;
 import ai.kumbuka.domain.ScopeKind;
 import ai.kumbuka.domain.UserAccount;
 import ai.kumbuka.repo.ScopeRepository;
-import jakarta.annotation.security.RolesAllowed;
+import ai.kumbuka.security.contract.CallFacts;
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
+import ai.kumbuka.security.quarkus.ScopelessPermission;
+import io.quarkus.security.PermissionsAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.SecurityContext;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * Dashboard aggregate. Scope counts and the member summary.
+ * Dashboard aggregate. Scope counts and the member summary. Needs
+ * {@code platform.tenant.read}.
  *
  * <p>The entry total, the per-type distribution and the recent-activity feed
  * were built from the entry tables and left with the memory engine. They are
@@ -35,10 +44,12 @@ import java.util.List;
 public class AdminOverviewResource {
 
     @Inject ScopeRepository scopes;
+    @Inject CurrentCallFacts call;
 
     @GET
-    @RolesAllowed({"admin", "member"})
-    public OverviewView get(@Context SecurityContext security) {
+    @PermissionsAllowed(value = PlatformPermission.TENANT_READ + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
+    public OverviewView get() {
         var allScopes = scopes.listAll();
         long scopesTotal = allScopes.stream()
             .filter(s -> s.kind != ScopeKind.PRIVATE)
@@ -47,18 +58,25 @@ public class AdminOverviewResource {
             "archived = true and kind != ?1", ScopeKind.PRIVATE
         ).count();
 
-        // Member summary is ADMIN ONLY. It carries roster PII such as email
-        // and role, so it must not reach a plain member -- the same P0 read
-        // leak as the admin users list. A member receives an empty list and
-        // resolves author display names through the members directory instead.
-        List<MemberSummary> members = security.isUserInRole("admin")
-            ? UserAccount.<UserAccount>list("order by email").stream()
+        List<MemberSummary> members = membersFor(call.facts(), () ->
+            UserAccount.<UserAccount>list("order by email").stream()
                 .map(u -> new MemberSummary(
                     u.id, u.subject, u.email, u.displayName,
                     u.role, u.status.dbValue(), Boolean.TRUE.equals(u.muted)))
-                .toList()
-            : List.of();
+                .toList());
 
         return new OverviewView(scopesTotal, scopesArchived, members);
+    }
+
+    /**
+     * The member summary as the facts of the call project it. It carries
+     * roster data such as email and role, so it is the roster only for a call
+     * whose facts hold {@code platform.member.read}, the permission of the
+     * roster itself, and empty for every other; the roster is not read then.
+     * A projection of the answer from the facts the check already decided, not
+     * a second check: the call is admitted either way.
+     */
+    static List<MemberSummary> membersFor(CallFacts facts, Supplier<List<MemberSummary>> roster) {
+        return facts.permissions().contains(PlatformPermission.MEMBER_READ) ? roster.get() : List.of();
     }
 }
