@@ -62,10 +62,15 @@ class AdminPermissionCheckIT {
     /** One call of a method of the administration, and the status its body answers. */
     record Call(String method, String path, String body, int answers) {
 
+        /**
+         * Sends the call as the console does, with a JSON content type even
+         * where it carries no body: the resources consume JSON, and a request
+         * without that type would be answered 415 before the check is reached.
+         */
         Response send() {
-            RequestSpecification request = given().urlEncodingEnabled(false);
+            RequestSpecification request = given().urlEncodingEnabled(false).contentType(ContentType.JSON);
             if (body != null) {
-                request = request.contentType(ContentType.JSON).body(body);
+                request = request.body(body);
             }
             return request.when().request(method, path);
         }
