@@ -13,10 +13,9 @@ import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import jakarta.inject.Inject;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Refuses every anonymous call to a path that is not on the service's
@@ -35,14 +34,14 @@ import java.util.Optional;
 @ApplicationScoped
 public class TokenRequiredPolicy implements HttpSecurityPolicy {
 
-    @ConfigProperty(name = TokenFreePaths.DECLARED_PROPERTY)
-    Optional<List<String>> declared;
+    @Inject
+    SecurityBindingConfig config;
 
     private TokenFreePaths paths;
 
     @PostConstruct
     void readTheList() {
-        paths = TokenFreePaths.declaring(declared.orElse(List.of()));
+        paths = TokenFreePaths.declaring(config.tokenFreePaths().orElse(List.of()));
     }
 
     @Override
