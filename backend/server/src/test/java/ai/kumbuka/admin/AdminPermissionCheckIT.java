@@ -92,8 +92,10 @@ class AdminPermissionCheckIT {
             new Call("DELETE", "/api/users/" + TARGET, null, 204),
             new Call("POST", "/api/users/" + TARGET + "/erase", "{\"typedConfirm\":\"" + TARGET_EMAIL + "\"}", 200),
             new Call("GET", "/api/scopes", null, 200),
-            new Call("POST", "/api/scopes", "{\"slug\":\"" + slug + "\",\"name\":\"Permission check\"}", 201),
-            new Call("PATCH", "/api/scopes/" + slug, "{\"name\":\"Permission check renamed\"}", 200),
+            // Scope names are unique in the tenant and the database is shared
+            // across the cases, so each name carries the case's unique slug.
+            new Call("POST", "/api/scopes", "{\"slug\":\"" + slug + "\",\"name\":\"" + slug + "\"}", 201),
+            new Call("PATCH", "/api/scopes/" + slug, "{\"name\":\"" + slug + " renamed\"}", 200),
             new Call("POST", "/api/scopes/" + slug + ":archive", null, 204),
             new Call("POST", "/api/scopes/" + slug + ":unarchive", null, 204),
             new Call("POST", "/api/scopes/" + slug + ":lock", null, 204),
