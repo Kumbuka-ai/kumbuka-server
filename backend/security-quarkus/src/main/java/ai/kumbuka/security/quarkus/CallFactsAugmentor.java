@@ -9,6 +9,7 @@ package ai.kumbuka.security.quarkus;
 import ai.kumbuka.security.contract.CallFacts;
 import ai.kumbuka.security.contract.CallFactsSource;
 import ai.kumbuka.security.contract.PresentedCredential;
+import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.AuthenticationRequestContext;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.identity.SecurityIdentityAugmentor;
@@ -31,8 +32,15 @@ import java.util.Optional;
  * unsatisfied, and the Quarkus build refuses it.
  *
  * <p>The source is called off the event loop, so it may read a database. If
- * it fails, the authentication of the call fails; if it finds no facts, the
- * check is bound to the empty facts and refuses every declared method.
+ * it fails with any exception (the interface declares no checked one, so
+ * every failure is a runtime exception), the call is not authenticated: the
+ * failure becomes an {@link AuthenticationFailedException} with the source's
+ * exception as its cause, which the framework answers with the mechanism's
+ * challenge (401 for a bearer token), so no method body is reached and no
+ * part of the failure reaches the caller. The failure is written to the log
+ * once, by the class names of the exception and its causes, never by its
+ * message, the token or a claim. If the source finds no facts, the check is
+ * bound to the empty facts and refuses every declared method.
  */
 @ApplicationScoped
 public class CallFactsAugmentor implements SecurityIdentityAugmentor {
@@ -55,11 +63,20 @@ public class CallFactsAugmentor implements SecurityIdentityAugmentor {
     }
 
     private SecurityIdentity withFacts(SecurityIdentity identity) {
-        Optional<CallFacts> facts = source.factsOf(presented(identity));
+        Optional<CallFacts> facts = factsOf(identity);
         QuarkusSecurityIdentity.Builder builder = QuarkusSecurityIdentity.builder(identity);
         facts.ifPresent(f -> builder.addAttribute(FACTS_ATTRIBUTE, f));
         builder.addPermissionChecker(DeclaredPermissionCheck.checkerFor(facts));
         return builder.build();
+    }
+
+    private Optional<CallFacts> factsOf(SecurityIdentity identity) {
+        try {
+            return source.factsOf(presented(identity));
+        } catch (RuntimeException failure) {
+            SecurityLog.factsSourceFailed(failure);
+            throw new AuthenticationFailedException(failure);
+        }
     }
 
     private static PresentedCredential presented(SecurityIdentity identity) {

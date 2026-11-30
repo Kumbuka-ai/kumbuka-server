@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 import ai.kumbuka.tenancy.TenantBound;
 
@@ -10,7 +16,8 @@ import ai.kumbuka.domain.TeamSettings.WritePolicy;
 import ai.kumbuka.repo.ScopeRepository;
 import ai.kumbuka.repo.TeamSettingsRepository;
 import ai.kumbuka.service.WritePolicyResolver;
-import jakarta.annotation.security.RolesAllowed;
+import ai.kumbuka.security.quarkus.ScopelessPermission;
+import io.quarkus.security.PermissionsAllowed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
@@ -35,13 +42,15 @@ public class AdminSettingsResource {
     @Inject WritePolicyResolver resolver;
 
     @GET
-    @RolesAllowed({"admin", "member"})
+    @PermissionsAllowed(value = PlatformPermission.TENANT_READ + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     public SettingsView get() {
         return SettingsView.from(settings.current(), resolver.resolve());
     }
 
     @PATCH
-    @RolesAllowed("admin")
+    @PermissionsAllowed(value = PlatformPermission.TENANT_CONFIGURE + PlatformPermission.AT_TENANT,
+        permission = ScopelessPermission.class)
     @Transactional
     public SettingsView update(UpdateSettingsRequest req) {
         TeamSettings current = settings.current();

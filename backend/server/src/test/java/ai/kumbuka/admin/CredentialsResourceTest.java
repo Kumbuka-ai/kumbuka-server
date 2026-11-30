@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.keycloak.KeycloakAdminService;
@@ -44,7 +50,7 @@ class CredentialsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void list_filtersToSelfServiceTypes_andFlagsRecoveryPresence() {
         when(keycloak.listUserCredentials("member-sub")).thenReturn(List.of(
             cred("c-otp", "otp", "Authenticator"),
@@ -69,7 +75,7 @@ class CredentialsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void list_recoveryFlagFalse_whenNoRecoveryCredential() {
         when(keycloak.listUserCredentials("member-sub")).thenReturn(List.of(
             cred("c-otp", "otp", "Authenticator")
@@ -84,7 +90,7 @@ class CredentialsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void delete_ownSelfServiceCredential_delegatesAndReturns204() {
         when(keycloak.listUserCredentials("member-sub")).thenReturn(List.of(
             cred("c-pk", "webauthn", "YubiKey")
@@ -100,7 +106,7 @@ class CredentialsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void delete_foreignOrUnknownId_is404_andDoesNotDelete() {
         when(keycloak.listUserCredentials("member-sub")).thenReturn(List.of(
             cred("c-pk", "webauthn", "YubiKey")
@@ -114,7 +120,7 @@ class CredentialsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void delete_nonSelfServiceType_is404_andDoesNotDelete() {
         // Recovery codes and password are the caller's own credentials but are
         // NOT self-service-deletable — the endpoint must 404 (no type bypass).

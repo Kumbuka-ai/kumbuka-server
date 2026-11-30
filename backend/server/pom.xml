@@ -52,6 +52,19 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- The permission check this repository publishes: the contract and
+             its Quarkus binding, from the same reactor. -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-security-contract</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-security-quarkus</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Core -->
         <dependency>
             <groupId>io.quarkus</groupId>

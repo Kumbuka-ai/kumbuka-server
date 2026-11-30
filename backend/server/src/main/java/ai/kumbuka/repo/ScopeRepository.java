@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.repo;
 
 import ai.kumbuka.config.MemoryConfig;
@@ -120,7 +126,7 @@ public class ScopeRepository implements PanacheRepositoryBase<Scope, UUID> {
      * Plain mutation, idempotent (setting the current value is a no-op write).
      * Deliberately carries NO fixed/project restriction — the lock axis is
      * orthogonal to {@code fixed}/{@code archived}, so a fixed scope (e.g. the
-     * singleton {@code global}) is lockable. Role + private-slug gating live at
+     * singleton {@code global}) is lockable. Permission + private-slug gating live at
      * the resource ({@link ai.kumbuka.admin.AdminScopesResource}).
      */
     @Transactional

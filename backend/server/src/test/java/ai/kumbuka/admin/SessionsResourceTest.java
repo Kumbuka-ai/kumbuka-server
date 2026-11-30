@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.keycloak.KeycloakAdminService;
@@ -49,7 +55,7 @@ class SessionsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void list_returnsOwnSessions_scopedToCaller() {
         when(keycloak.listUserSessions("member-sub")).thenReturn(List.of(
             session("s1", "kumbuka-admin"),
@@ -71,7 +77,7 @@ class SessionsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void terminate_ownSession_delegatesAndReturns204() {
         when(keycloak.listUserSessions("member-sub")).thenReturn(List.of(session("s1")));
 
@@ -85,7 +91,7 @@ class SessionsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void terminate_foreignOrUnknownSession_is404_andDoesNotLogout() {
         // The caller owns only s1; terminating any other id must not delegate.
         when(keycloak.listUserSessions("member-sub")).thenReturn(List.of(session("s1")));
@@ -105,7 +111,7 @@ class SessionsResourceTest {
     // ---- current-session detection + logout-others ----------------
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void list_marksCurrentSession_fromSidClaim() {
         when(currentSession.get()).thenReturn("s1");
         when(keycloak.listUserSessions("member-sub")).thenReturn(List.of(
@@ -124,7 +130,7 @@ class SessionsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void logoutOthers_terminatesEveryoneButCurrent_returns204() {
         when(currentSession.get()).thenReturn("s1");
         when(keycloak.listUserSessions("member-sub")).thenReturn(List.of(
@@ -142,7 +148,7 @@ class SessionsResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
     void logoutOthers_currentUnidentifiable_is409_andTerminatesNothing() {
         // No sid -> we must NOT fall back to "log out all including me".
         when(currentSession.get()).thenReturn(null);

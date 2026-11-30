@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 import ai.kumbuka.tenancy.TenantBound;
 
@@ -10,6 +16,8 @@ import ai.kumbuka.domain.UserAccount;
 import ai.kumbuka.domain.UserStatus;
 import ai.kumbuka.keycloak.KeycloakAdminService;
 import ai.kumbuka.keycloak.KeycloakAdminService.KeycloakUser;
+import ai.kumbuka.security.contract.CallFacts;
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.inject.Inject;
@@ -29,6 +37,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -55,6 +64,7 @@ public class SessionResource {
     private static final Logger LOG = Logger.getLogger(SessionResource.class);
 
     @Inject SecurityIdentity identity;
+    @Inject CurrentCallFacts call;
     @Inject MemoryConfig config;
     @Inject KeycloakAdminService keycloak;
 
@@ -73,8 +83,22 @@ public class SessionResource {
     private static final String ROLE_ADMIN = "admin";
     private static final String ROLE_MEMBER = "member";
 
+    /**
+     * The label the console shows for the caller, projected from the facts of
+     * the call: {@code admin} where they hold {@code platform.tenant.read},
+     * the permission every page of the administration needs, {@code member}
+     * otherwise. It decides nothing: every method of the administration
+     * declares its own permission, and the check decides it.
+     */
     private String callerRole() {
-        return identity.getRoles().contains(ROLE_ADMIN) ? ROLE_ADMIN : ROLE_MEMBER;
+        return callerRole(call.find());
+    }
+
+    static String callerRole(Optional<CallFacts> facts) {
+        return facts.map(CallFacts::permissions)
+            .filter(permissions -> permissions.contains(PlatformPermission.TENANT_READ))
+            .map(permissions -> ROLE_ADMIN)
+            .orElse(ROLE_MEMBER);
     }
 
     @GET

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import ai.kumbuka.keycloak.KeycloakAdminService;
@@ -12,6 +18,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,7 +28,7 @@ class AdminConnectorResourceTest {
     @InjectMock KeycloakAdminService keycloak;
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void get_returnsClientAndMaskedSecret_andNamesNoEndpointOnCE() {
         when(keycloak.getConnectorSecretMasked(anyString()))
             .thenReturn("•••••••••••••••••••••••••••••cret");
@@ -42,7 +49,7 @@ class AdminConnectorResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "admin-sub", roles = {"admin"})
+    @TestSecurity(user = "admin-sub", roles = {"owner"})
     void rotate_callsKeycloakAndReturnsNewMasked() {
         when(keycloak.rotateConnectorSecret(anyString(), anyString()))
             .thenReturn("•••••••••••••••••••••••••••••w123");
@@ -57,11 +64,36 @@ class AdminConnectorResourceTest {
     }
 
     @Test
-    @TestSecurity(user = "member-sub", roles = {"member"})
-    void rotate_asMember_isForbidden() {
+    @TestSecurity(user = "admin-sub", roles = {"administration"})
+    void get_asAdministration_isAllowed() {
+        when(keycloak.getConnectorSecretMasked(anyString()))
+            .thenReturn("•••••••••••••••••••••••••••••cret");
+
+        given()
+            .when().get("/api/connector")
+            .then()
+                .statusCode(200)
+                .body("clientId", equalTo("kumbuka-connector"));
+    }
+
+    @Test
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void get_asContentRoleOnly_isForbidden() {
+        given()
+            .when().get("/api/connector")
+            .then().statusCode(403);
+
+        verify(keycloak, never()).getConnectorSecretMasked(anyString());
+    }
+
+    @Test
+    @TestSecurity(user = "member-sub", roles = {"memory-reader"})
+    void rotate_asContentRoleOnly_isForbidden() {
         given()
             .when().post("/api/connector/secret/rotate")
             .then().statusCode(403);
+
+        verify(keycloak, never()).rotateConnectorSecret(anyString(), anyString());
     }
 
     @Test
