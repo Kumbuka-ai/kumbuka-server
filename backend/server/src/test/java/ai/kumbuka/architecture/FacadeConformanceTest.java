@@ -11,7 +11,6 @@ import ai.kumbuka.admin.AdminOverviewResource;
 import ai.kumbuka.admin.AdminScopesResource;
 import ai.kumbuka.admin.AdminSettingsResource;
 import ai.kumbuka.admin.AdminUsersResource;
-import ai.kumbuka.security.quarkus.ScopePermission;
 import ai.kumbuka.security.quarkus.ScopelessPermission;
 import ai.kumbuka.security.quarkus.conformance.CatalogueEntry;
 import ai.kumbuka.security.quarkus.conformance.FacadeConformanceGuard;
@@ -99,14 +98,15 @@ class FacadeConformanceTest {
                 .map(offence -> offence.method() + " " + offence.kind()).toList())
             .as("RED STATE, observed: a new method without a declaration and a row, a method "
                 + "declaring another permission, one addressing nothing instead of the tenant, "
-                + "one declaring through a scope, and a row no method answers to are each "
+                + "one declaring through a permission class foreign to the binding, and a row no "
+                + "method answers to are each "
                 + "reported")
             .containsExactlyInAnyOrder(
                 "freshMethod " + Offence.Kind.UNDECLARED,
                 "freshMethod " + Offence.Kind.NOT_IN_CATALOGUE,
                 "update " + Offence.Kind.WRONG_PERMISSION,
                 "rename " + Offence.Kind.WRONG_SCOPE_BINDING,
-                "erase " + Offence.Kind.WRONG_SCOPE_BINDING,
+                "erase " + Offence.Kind.FOREIGN_DECLARATION,
                 "rotate " + Offence.Kind.ROW_WITHOUT_METHOD);
     }
 
@@ -128,10 +128,9 @@ class FacadeConformanceTest {
             return "rename";
         }
 
-        @PermissionsAllowed(value = "platform.member.end", permission = ScopePermission.class,
-            params = "slug")
-        public String erase(String slug) {
-            return slug;
+        @PermissionsAllowed("platform.member.end:tenant")
+        public String erase() {
+            return "erase";
         }
 
         public String freshMethod() {
