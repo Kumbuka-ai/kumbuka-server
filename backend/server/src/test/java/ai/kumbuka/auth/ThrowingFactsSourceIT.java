@@ -18,10 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * A facts source that fails turns a console call into an unauthenticated one:
- * 401, no part of the failure in the body, and no method of the
- * administration runs. The call carries the roles of an owner, which would be
- * admitted everywhere with the community facts source.
+ * A facts source that fails makes a console call an unexpected failure, not an
+ * unauthenticated one: 500, no part of the failure in the body, and no method
+ * of the administration runs. The call carries the roles of an owner, which
+ * would be admitted everywhere with the community facts source.
  */
 @QuarkusTest
 @TestProfile(ThrowingCallFacts.Profile.class)
@@ -30,26 +30,26 @@ class ThrowingFactsSourceIT {
     @InjectMock KeycloakAdminService keycloak;
 
     @Test
-    void the_roster_is_answered_401_and_not_read_when_the_facts_source_fails() {
+    void the_roster_is_answered_500_and_not_read_when_the_facts_source_fails() {
         Response response = given()
             .header("Authorization", "Console console-throwing owner")
             .when().get("/api/users");
 
-        assertUnauthenticated(response);
+        assertUnexpectedFailure(response);
         verifyNoInteractions(keycloak);
     }
 
     @Test
-    void the_overview_is_answered_401_when_the_facts_source_fails() {
-        assertUnauthenticated(given()
+    void the_overview_is_answered_500_when_the_facts_source_fails() {
+        assertUnexpectedFailure(given()
             .header("Authorization", "Console console-throwing owner")
             .when().get("/api/overview"));
     }
 
-    private static void assertUnauthenticated(Response response) {
+    private static void assertUnexpectedFailure(Response response) {
         String body = response.asString();
-        assertThat(response.statusCode()).as("status, body: %s", body).isEqualTo(401);
-        assertThat(body).as("the body of the refusal")
+        assertThat(response.statusCode()).as("status, body: %s", body).isEqualTo(500);
+        assertThat(body).as("the body of the failure")
             .doesNotContain(ThrowingCallFacts.MESSAGE)
             .doesNotContain("IllegalStateException")
             .doesNotContain("\tat ")
