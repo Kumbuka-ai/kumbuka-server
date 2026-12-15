@@ -41,6 +41,11 @@ import java.util.function.Function;
  * which a service answers as its own {@code NOT_FOUND}; its reason goes to one
  * log line and nowhere else. Every other refusal is answered as a refused
  * permission. A failure inside the check fails the call.
+ *
+ * <p>A call whose facts source failed is not decided at all: its identity
+ * carries {@link #failingChecker()}, which fails every declared permission
+ * with a {@link CallFactsUnavailableException}, an unexpected failure the
+ * service answers as such; the method body does not run.
  */
 public final class DeclaredPermissionCheck {
 
@@ -94,6 +99,16 @@ public final class DeclaredPermissionCheck {
      */
     static Function<Permission, Uni<Boolean>> checkerFor(Optional<CallFacts> facts) {
         return requested -> Uni.createFrom().item(() -> answer(decide(facts, requested)));
+    }
+
+    /**
+     * The permission checker {@link CallFactsAugmentor} attaches to the
+     * identity of a call whose facts source failed: every declared permission
+     * fails with a fresh {@link CallFactsUnavailableException}, never admitted
+     * and never decided against empty facts.
+     */
+    static Function<Permission, Uni<Boolean>> failingChecker() {
+        return requested -> Uni.createFrom().failure(CallFactsUnavailableException::new);
     }
 
     private static boolean answer(Decision decision) {

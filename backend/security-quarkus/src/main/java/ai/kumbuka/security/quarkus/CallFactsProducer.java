@@ -16,7 +16,10 @@ import java.util.Optional;
 
 /**
  * Produces the facts of the current call once per request, read from the
- * attribute {@link CallFactsAugmentor} attached to the call's identity.
+ * attribute {@link CallFactsAugmentor} attached to the call's identity. Where
+ * the augmentor marked the facts source as failed, the produced
+ * {@link CurrentCallFacts} fails every read with a
+ * {@link CallFactsUnavailableException}.
  */
 @ApplicationScoped
 public class CallFactsProducer {
@@ -24,10 +27,12 @@ public class CallFactsProducer {
     @Produces
     @RequestScoped
     CurrentCallFacts currentCallFacts(SecurityIdentity identity) {
-        return new CurrentCallFacts(factsOf(identity));
+        return Boolean.TRUE.equals(identity.getAttribute(CallFactsAugmentor.FACTS_FAILED_ATTRIBUTE))
+                ? CurrentCallFacts.unavailable()
+                : new CurrentCallFacts(factsOf(identity));
     }
 
-    static Optional<CallFacts> factsOf(SecurityIdentity identity) {
+    private static Optional<CallFacts> factsOf(SecurityIdentity identity) {
         return identity.getAttribute(CallFactsAugmentor.FACTS_ATTRIBUTE) instanceof CallFacts facts
                 ? Optional.of(facts)
                 : Optional.empty();

@@ -29,16 +29,17 @@ final class SecurityLog {
             "refused: permission %s, scope slug %s, reason %s; answered as a scope that does not exist";
     private static final String REFUSED = "refused: permission %s, reason %s";
     private static final String FACTS_SOURCE_FAILED =
-            "refused: the facts source failed (%s); the call is answered as unauthenticated";
+            "the facts source failed (%s); the call fails as an unexpected failure";
 
     private SecurityLog() {
     }
 
     /**
-     * The one place a failing facts source is written: one line per refused
+     * The one place a failing facts source is written: one line per failed
      * call, naming the classes of the exception and of its causes, never their
      * messages, which may carry what the source read. WARN, because the caller
-     * sees an authentication challenge and nothing of the reason.
+     * sees the service's answer to an unexpected failure and nothing of the
+     * reason.
      */
     static void factsSourceFailed(RuntimeException failure) {
         LOG.warnf(FACTS_SOURCE_FAILED, classNames(failure));
