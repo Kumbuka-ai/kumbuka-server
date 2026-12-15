@@ -72,10 +72,10 @@ than re-implementing them.
   permissions in code (`SystemRoles`), not in configuration.
 - **Tenant isolation in two layers.** Hibernate's tenant discriminator on every
   entity, and PostgreSQL row-level security bound per transaction.
-- **A published read contract.** `platform.scope_access` answers, per tenant
-  and subject, which scopes a subject may enter and whether it may write;
-  `platform.tenant_id_by_alias` resolves a tenant alias. Both are granted to
-  the named database roles of the services.
+- **A published read contract.** Three objects in the `platform` schema
+  (`scope_access`, `tag_access`, `tenant_id_by_alias`) tell the content
+  services which scopes and tags a subject may see and use; the services hold
+  no privilege on the tables behind them.
 - **Append-only governance audit.** Scope lock and unlock, member erasure and
   cancelled invitations are recorded under the acting admin's subject; a
   database trigger refuses every update and delete.
@@ -87,42 +87,80 @@ than re-implementing them.
 
 ## How it works
 
+kumbuka-server plays two roles, built from the same code:
+
+1. **A standalone application.** It serves the REST API of the admin console
+   behind a reverse proxy, signs administrators in, and writes the directory
+   of scopes and members into PostgreSQL.
+2. **A library.** A downstream composition build embeds the published Maven
+   modules and calls the server's repositories in-process. Some capabilities
+   exist only on this path: the tag vocabulary (`TagRepository`: declare,
+   list, withdraw) has no REST endpoint here; it is published by the
+   composition that embeds it.
+
+Either way, the content services never call this server. They read its
+decisions from the database, through a read contract it publishes and
+grants.
+
 ```mermaid
 flowchart LR
-    browser["Browser"] --> caddy["Caddy (TLS)"]
-    caddy -->|"/"| console["Admin console (separate web app)"]
-    caddy -->|"/api/*"| server["kumbuka-server (Quarkus)"]
-    server -->|"OIDC sign-in, Admin REST"| kc["Keycloak, realm kumbuka"]
-    server -->|"Flyway, JPA, row-level security"| pg[("PostgreSQL")]
-    services["Memory, worklist and dispatch services"] -->|"platform.scope_access, tenant_id_by_alias"| pg
+    subgraph edge["Reverse proxy (Caddy)"]
+        direction TB
+        r1["/api/*"]
+        r2["everything else"]
+    end
+    browser["Browser"] --> edge
+    r1 --> server["kumbuka-server<br/>REST API, OIDC session"]
+    r2 --> console["Admin console<br/>(separate web app)"]
+    server -->|"OIDC sign-in<br/>Admin REST API"| kc["Keycloak<br/>realm kumbuka"]
+    server -->|"Flyway, JPA<br/>row-level security"| core[("PostgreSQL<br/>schema platform")]
+    core -->|"scope_access<br/>tag_access<br/>tenant_id_by_alias"| services["Content services<br/>memory, worklist, dispatch"]
+    composition["Downstream<br/>composition build"] -. "embeds the libraries" .-> server
 ```
 
 **Identity.** The server is a confidential OIDC web-app client
 (`kumbuka-admin`) of the Keycloak realm `kumbuka`. The console sends the user to
 `/api/auth/login`; after the authorization-code flow with PKCE the server keeps
-the tokens and the browser only holds a session cookie. Access tokens are
-refreshed silently while the Keycloak session lives. User management (invite,
-resend, cancel, sessions, credentials) goes through the Keycloak Admin REST API
-with the service-account client `kumbuka-backend`.
+the tokens and the browser only holds a secure, `SameSite=Lax` session cookie.
+Expired access tokens are refreshed from the stored refresh token while the
+Keycloak session lives. User management (invite, resend, cancel, sessions,
+credentials) goes through the Keycloak Admin REST API with the service-account
+client `kumbuka-backend`.
 
 **Authorization.** For each authenticated call the server establishes the
 *facts* of the call (subject, realm roles, the permissions those roles grant,
 the scopes the subject may enter) and checks them against the one permission
 the endpoint declares. The contract for these facts lives in
 `kumbuka-security-contract`; the Quarkus binding that every service embeds is
-`kumbuka-security-quarkus`.
+`kumbuka-security-quarkus`. A call without a token is refused unless its path
+is on the declared token-free list (`kumbuka.security.token-free-paths`).
 
 **Tenancy.** A standalone installation runs a single tenant (the id is fixed
 in `application.properties`). Every tenant-bound transaction sets
-`app.tenant_id`, and the row-level-security policies filter on it. The
-`TenantResolver` interface in `kumbuka-spi` lets a composition build supply a
-different resolver.
+`app.tenant_id`, and the row-level-security policies filter on it; Hibernate's
+tenant discriminator filters the same axis a second time. The `TenantResolver`
+interface in `kumbuka-spi` lets a composition build supply a different
+resolver.
 
 **Scopes.** Three kinds: `global` (one per team), `project` (team-shared,
 addressed by a kebab-case slug) and `private`. Admins can archive and lock
-scopes; the read contract reports a locked scope, or a muted member on a
-shared scope, as not writable. An authored private scope is visible in the
-read contract to its author alone.
+scopes.
+
+**The read contract.** Three objects in the `platform` schema are the only
+surface the content services see. The server's migrations grant them to the
+database roles of the memory, worklist and dispatch services; another service
+(documents, for example) is granted `scope_access` by the stack that deploys
+it.
+
+| Object | Answers | Rules |
+|---|---|---|
+| `platform.scope_access` (view) | which scopes the calling subject may enter in the current tenant, and whether it may write there | `global` and `project`: every active member. `private`: its author where one is recorded; a private scope without a recorded author is visible to every active member. `can_write` is false on a locked scope, and on a shared scope for a muted member. Never a scope of another tenant: the tenant predicate sits in the view's own definition. |
+| `platform.tag_access` (view) | the declared tag vocabulary of the scopes the subject may see | joined on `scope_access`, so a tag is visible exactly when its scope is |
+| `platform.tenant_id_by_alias(text)` (function) | the tenant id behind a tenant alias | executable by the server and the three services |
+
+The views are evaluated with the caller's `app.tenant_id` and `app.subject`
+bound in the transaction; the services hold no privilege on the underlying
+tables.
 
 <details>
 <summary><b>REST endpoints</b></summary>
@@ -158,7 +196,7 @@ A single `team_settings` row per tenant holds runtime policy, edited through
 
 | Setting | Values | Meaning |
 |---|---|---|
-| `writePolicy` | `ask` (default), `project`, `global` | Where a write goes when the caller names no scope. `ask` returns a prompt to choose; private is never the default. |
+| `writePolicy` | `ask` (default), `project`, `global` | The team's default target for a write that names no scope; `private` is not an allowed value. Stored and served here; applying it is up to the service that receives the write. |
 | `defaultScopeSlug` | a project slug | Required when `writePolicy` is `project`; must be an active project scope. |
 | `createScopes` | `admins` (default), `members` | Who may create new project scopes. |
 
