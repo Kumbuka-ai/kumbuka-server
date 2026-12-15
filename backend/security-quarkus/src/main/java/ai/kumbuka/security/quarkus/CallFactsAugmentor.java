@@ -9,7 +9,6 @@ package ai.kumbuka.security.quarkus;
 import ai.kumbuka.security.contract.CallFacts;
 import ai.kumbuka.security.contract.CallFactsSource;
 import ai.kumbuka.security.contract.PresentedCredential;
-import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.AuthenticationRequestContext;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.identity.SecurityIdentityAugmentor;
@@ -33,20 +32,33 @@ import java.util.Optional;
  *
  * <p>The source is called off the event loop, so it may read a database. If
  * it fails with any exception (the interface declares no checked one, so
- * every failure is a runtime exception), the call is not authenticated: the
- * failure becomes an {@link AuthenticationFailedException} with the source's
- * exception as its cause, which the framework answers with the mechanism's
- * challenge (401 for a bearer token), so no method body is reached and no
- * part of the failure reaches the caller. The failure is written to the log
- * once, by the class names of the exception and its causes, never by its
- * message, the token or a claim. If the source finds no facts, the check is
- * bound to the empty facts and refuses every declared method.
+ * every failure is a runtime exception), the call stays authenticated, but
+ * its facts are unavailable: the identity is marked under
+ * {@link #FACTS_FAILED_ATTRIBUTE} instead of carrying facts, and the check
+ * bound to it fails every declared permission with a
+ * {@link CallFactsUnavailableException}, as {@link CurrentCallFacts} fails
+ * every read. The failure thus arises inside the call, before any method body
+ * behind a declared permission runs, and reaches the service's own way of
+ * answering an unexpected failure: its catch-all on REST (500), or the catch
+ * block of an adapter that makes the call itself. No part of the source's
+ * failure reaches the caller: the exception carries no cause and a fixed
+ * message. The failure is written to the log once, by the class names of the
+ * exception and its causes, never by its message, the token or a claim. If
+ * the source finds no facts, the check is bound to the empty facts and
+ * refuses every declared method.
  */
 @ApplicationScoped
 public class CallFactsAugmentor implements SecurityIdentityAugmentor {
 
     /** The identity attribute that carries the {@link CallFacts} of the call. */
     public static final String FACTS_ATTRIBUTE = "ai.kumbuka.security.call-facts";
+
+    /**
+     * The identity attribute that marks a call whose facts source failed; it
+     * carries {@link Boolean#TRUE}, and the identity then carries no
+     * {@link #FACTS_ATTRIBUTE}.
+     */
+    public static final String FACTS_FAILED_ATTRIBUTE = "ai.kumbuka.security.call-facts-failed";
 
     private final CallFactsSource source;
 
@@ -63,20 +75,19 @@ public class CallFactsAugmentor implements SecurityIdentityAugmentor {
     }
 
     private SecurityIdentity withFacts(SecurityIdentity identity) {
-        Optional<CallFacts> facts = factsOf(identity);
         QuarkusSecurityIdentity.Builder builder = QuarkusSecurityIdentity.builder(identity);
+        Optional<CallFacts> facts;
+        try {
+            facts = source.factsOf(presented(identity));
+        } catch (RuntimeException failure) {
+            SecurityLog.factsSourceFailed(failure);
+            builder.addAttribute(FACTS_FAILED_ATTRIBUTE, Boolean.TRUE);
+            builder.addPermissionChecker(DeclaredPermissionCheck.failingChecker());
+            return builder.build();
+        }
         facts.ifPresent(f -> builder.addAttribute(FACTS_ATTRIBUTE, f));
         builder.addPermissionChecker(DeclaredPermissionCheck.checkerFor(facts));
         return builder.build();
-    }
-
-    private Optional<CallFacts> factsOf(SecurityIdentity identity) {
-        try {
-            return source.factsOf(presented(identity));
-        } catch (RuntimeException failure) {
-            SecurityLog.factsSourceFailed(failure);
-            throw new AuthenticationFailedException(failure);
-        }
     }
 
     private static PresentedCredential presented(SecurityIdentity identity) {

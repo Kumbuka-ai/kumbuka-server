@@ -22,13 +22,28 @@ import java.util.Optional;
  * <p>Produced once per request by {@link CallFactsProducer}. A method that
  * passed {@link DeclaredPermissionCheck} always finds facts here, because the
  * check refuses a call without them.
+ *
+ * <p>Where the service's facts source failed for the call, every read here
+ * fails with a {@link CallFactsUnavailableException}; neither method then
+ * answers empty facts.
  */
 public class CurrentCallFacts {
 
     private final Optional<CallFacts> facts;
+    private final boolean unavailable;
 
     CurrentCallFacts(Optional<CallFacts> facts) {
+        this(facts, false);
+    }
+
+    private CurrentCallFacts(Optional<CallFacts> facts, boolean unavailable) {
         this.facts = facts;
+        this.unavailable = unavailable;
+    }
+
+    /** The facts of a call whose facts source failed: every read fails. */
+    static CurrentCallFacts unavailable() {
+        return new CurrentCallFacts(Optional.empty(), true);
     }
 
     /**
@@ -36,14 +51,27 @@ public class CurrentCallFacts {
      *
      * @throws IllegalStateException where the call carries none, which only
      *         code that no declared permission guards can meet
+     * @throws CallFactsUnavailableException where the facts source failed
      */
     public CallFacts facts() {
+        failIfUnavailable();
         return facts.orElseThrow(() -> new IllegalStateException(
                 "the current call carries no facts; read them only behind a declared permission"));
     }
 
-    /** The facts of the current call; empty where it carries none. */
+    /**
+     * The facts of the current call; empty where it carries none.
+     *
+     * @throws CallFactsUnavailableException where the facts source failed
+     */
     public Optional<CallFacts> find() {
+        failIfUnavailable();
         return facts;
+    }
+
+    private void failIfUnavailable() {
+        if (unavailable) {
+            throw new CallFactsUnavailableException();
+        }
     }
 }
