@@ -1,636 +1,383 @@
-# kumbuka-server — shared team memory for AI assistants, served over MCP
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 
-![License](https://img.shields.io/badge/license-AGPL_v3-FF5B1F?style=flat-square)
-![Java](https://img.shields.io/badge/Java-21-2D4059?style=flat-square&logo=openjdk&logoColor=F4F1EA)
-![Quarkus](https://img.shields.io/badge/Quarkus-2D4059?style=flat-square&logo=quarkus&logoColor=F4F1EA)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-2D4059?style=flat-square&logo=postgresql&logoColor=F4F1EA)
-![Keycloak](https://img.shields.io/badge/Keycloak-OAuth_2.1-2D4059?style=flat-square&logo=keycloak&logoColor=F4F1EA)
-![MCP](https://img.shields.io/badge/MCP-Streamable_HTTP-FF5B1F?style=flat-square)
-![Private memory](https://img.shields.io/badge/private_memory-structurally_guaranteed-141820?style=flat-square&labelColor=FF5B1F)
-![CI](https://img.shields.io/github/actions/workflow/status/kumbuka-ai/kumbuka-server/ci.yml?style=flat-square&label=CI&color=FF5B1F)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kumbuka-ai/kumbuka-designsystem/main/assets/brand/kumbuka-logo-white.svg">
+    <img src="https://raw.githubusercontent.com/Kumbuka-ai/kumbuka-designsystem/main/assets/brand/kumbuka-logo-navy.svg" alt="kumbuka.ai" width="200">
+  </picture>
+</p>
 
-Self-hostable team memory system exposed as a remote **Model Context Protocol**
-(MCP) server over Streamable HTTP. Reachable from claude.ai and other
-MCP-capable AI clients. Everything runs in Docker, orchestrated by a
-single `docker-compose.yml`.
+<h1 align="center">kumbuka-server</h1>
 
-> **Repo layout.** This is the OSS server repository (`kumbuka-server`): the
-> Quarkus backend (a multi-module Maven build: `server` + the `spi` module),
-> Caddy/Postgres ops, and the ADR record. The Next.js admin console lives in
-> its own repo
-> [`kumbuka-console`](https://github.com/kumbuka-ai/kumbuka-console); wire it
-> in via a `compose.override.yml` (see the `kumbuka-console` block comment
-> in `docker-compose.yml`). The Keycloak image, realm templates, and theme
-> live in [`kumbuka-keycloak`](https://github.com/kumbuka-ai/kumbuka-keycloak).
-> A downstream composition build can provide multi-tenant resolution on the
-> `ai.kumbuka.tenancy.TenantResolver` SPI frozen here (ADR-0011).
+<p align="center">
+  <b>The governance core of a self-hostable Kumbuka installation.</b><br>
+  The management service for teams, scopes, members and settings, and the tenancy directory every other Kumbuka service reads.
+</p>
 
-License: **AGPL-3.0**.
+<p align="center">
+  <a href="https://github.com/Kumbuka-ai/kumbuka-server/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Kumbuka-ai/kumbuka-server/ci.yml?branch=main&style=flat-square&label=CI&color=FF5B1F" alt="CI"></a>
+  <a href="https://github.com/Kumbuka-ai/kumbuka-server/releases"><img src="https://img.shields.io/github/v/release/Kumbuka-ai/kumbuka-server?style=flat-square&color=15233F&label=release" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-FF5B1F?style=flat-square" alt="License: AGPL-3.0-only"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=Kumbuka-ai_kumbuka-server"><img src="https://sonarcloud.io/api/project_badges/measure?project=Kumbuka-ai_kumbuka-server&metric=alert_status" alt="Quality gate"></a>
+  <img src="https://img.shields.io/badge/Java-21-15233F?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21">
+  <img src="https://img.shields.io/badge/Quarkus-3.33-15233F?style=flat-square&logo=quarkus&logoColor=white" alt="Quarkus 3.33">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-15233F?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+</p>
 
-> **Status.** The MCP surface, the admin REST API, the OAuth integration with
-> Keycloak, and the private-isolation invariant are in place, covered by the
-> unit and integration test suites. The admin console is built and maintained
-> in [`kumbuka-console`](https://github.com/kumbuka-ai/kumbuka-console). See
-> `docs/adr/` for the architectural record.
-
----
-
-## Contents
-
-- [Architecture](#architecture)
-- [Tool surface](#tool-surface)
-- [Data model & access control](#data-model--access-control)
-- [Settings](#settings)
-- [Quick start (Dev)](#quick-start-dev)
-- [Connecting Claude clients](#connecting-claude-clients)
-  - [claude.ai (web) — custom connector](#claudeai-web--custom-connector)
-  - [Claude Desktop](#claude-desktop)
-  - [Claude Code](#claude-code)
-  - [Claude Mobile](#claude-mobile)
-- [Using kumbuka in a project — best practices](#using-kumbuka-in-a-project--best-practices)
-- [Suggested prompts](#suggested-prompts)
-- [Verification](#verification)
-- [Security warnings](#security-warnings)
-- [Repo layout](#repo-layout)
-- [Contributing](#contributing)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#project-layout">Project layout</a> ·
+  <a href="#license">License</a>
+</p>
 
 ---
 
-## Architecture
+## What it is
 
+A team that lets AI assistants work with its knowledge needs to know who may
+see and change what, and needs that answer to hold everywhere at once. In
+Kumbuka that answer lives in one place: this service. It owns the team, its
+**scopes** (one global scope, project scopes, private scopes), the member
+roster, the team-wide settings, and the permission check behind every
+administrative call.
+
+kumbuka-server is a Quarkus application that serves a **REST API** for the
+admin console. It holds no memory entries and serves no MCP tools: the content
+services (memory, worklist, dispatch) run as services of their own and read
+the scope and tenancy decisions from this service's database through a small,
+published read contract. The server is self-hostable with Docker Compose,
+PostgreSQL and Keycloak, so the directory of who may do what stays on your
+infrastructure.
+
+The same build also publishes four Maven libraries, so a downstream
+composition build can embed the server and the shared permission check rather
+than re-implementing them.
+
+## Highlights
+
+- **One permission check for every call.** Each administrative endpoint
+  declares exactly one permission (`platform.scope.update`,
+  `platform.member.admit`, ...); a single central check decides it. A call
+  without a token is refused unless its path is on a short, declared list.
+- **Fixed system roles.** Roles such as `owner` and `administration` map to
+  permissions in code (`SystemRoles`), not in configuration.
+- **Tenant isolation in two layers.** Hibernate's tenant discriminator on every
+  entity, and PostgreSQL row-level security bound per transaction.
+- **A published read contract.** `platform.scope_access` answers, per tenant
+  and subject, which scopes a subject may enter and whether it may write;
+  `platform.tenant_id_by_alias` resolves a tenant alias. Both are granted to
+  the named database roles of the services.
+- **Append-only governance audit.** Scope lock and unlock, member erasure and
+  cancelled invitations are recorded under the acting admin's subject; a
+  database trigger refuses every update and delete.
+- **Browser holds no tokens.** The console signs in through the server as a
+  backend-for-frontend; the server keeps the OIDC session and issues an
+  HttpOnly cookie.
+- **Immutable migrations.** Flyway migrations, once applied, are never edited;
+  a CI gate fails any pull request that changes one.
+
+## How it works
+
+```mermaid
+flowchart LR
+    browser["Browser"] --> caddy["Caddy (TLS)"]
+    caddy -->|"/"| console["Admin console (separate web app)"]
+    caddy -->|"/api/*"| server["kumbuka-server (Quarkus)"]
+    server -->|"OIDC sign-in, Admin REST"| kc["Keycloak, realm kumbuka"]
+    server -->|"Flyway, JPA, row-level security"| pg[("PostgreSQL")]
+    services["Memory, worklist and dispatch services"] -->|"platform.scope_access, tenant_id_by_alias"| pg
 ```
-                ┌──────────────┐
-                │   Caddy      │   only public service (auto-TLS)
-                └──────┬───────┘
-        ┌──────────────┼──────────────┬──────────────┐
-        │              │              │              │
-   /  (console)   /api/* + /mcp + /.well-known   /auth/*
-        │              │                              │
-        ▼              ▼                              ▼
-  ┌──────────┐   ┌──────────┐                  ┌──────────┐
-  │ Next.js  │   │ Quarkus  │ ───── Admin ───▶ │ Keycloak │
-  │ console  │   │ backend  │       REST       │ realm:   │
-  │ (BFF)    │   │          │                  │ kumbuka  │
-  └──────────┘   └────┬─────┘                  └────┬─────┘
-                      │                             ▼
-                      ▼                       (postgres: keycloak)
-              ┌──────────────┐
-              │ PostgreSQL   │
-              │ db: kumbuka  │
-              └──────────────┘
-```
 
-The backend plays **two** OIDC roles against the Keycloak realm `kumbuka`:
+**Identity.** The server is a confidential OIDC web-app client
+(`kumbuka-admin`) of the Keycloak realm `kumbuka`. The console sends the user to
+`/api/auth/login`; after the authorization-code flow with PKCE the server keeps
+the tokens and the browser only holds a session cookie. Access tokens are
+refreshed silently while the Keycloak session lives. User management (invite,
+resend, cancel, sessions, credentials) goes through the Keycloak Admin REST API
+with the service-account client `kumbuka-backend`.
 
-1. **Resource server (bearer)** at `/mcp`. AI clients discover the
-   authorization server via `/.well-known/oauth-protected-resource`
-   (RFC 9728) and run the OAuth authorization-code flow with PKCE. A client
-   identifies itself through its published client metadata or dynamic client
-   registration at first authorization — there is no hand-entered client id
-   and no client secret. It then calls `/mcp` with a bearer token.
-   The token's `sub` claim is the acting user; the realm role
-   (`member` / `admin`) is the authorisation context.
-2. **Confidential web-app client** `kumbuka-admin` for the admin console
-   as a **BFF**. The browser never holds tokens — the Quarkus backend
-   keeps the OIDC session and issues an HttpOnly cookie. User management
-   goes through the backend via the confidential service-account client
-   `kumbuka-backend`. The frontend has zero Keycloak knowledge.
+**Authorization.** For each authenticated call the server establishes the
+*facts* of the call (subject, realm roles, the permissions those roles grant,
+the scopes the subject may enter) and checks them against the one permission
+the endpoint declares. The contract for these facts lives in
+`kumbuka-security-contract`; the Quarkus binding that every service embeds is
+`kumbuka-security-quarkus`.
 
----
+**Tenancy.** A standalone installation runs a single tenant (the id is fixed
+in `application.properties`). Every tenant-bound transaction sets
+`app.tenant_id`, and the row-level-security policies filter on it. The
+`TenantResolver` interface in `kumbuka-spi` lets a composition build supply a
+different resolver.
 
-## Tool surface
+**Scopes.** Three kinds: `global` (one per team), `project` (team-shared,
+addressed by a kebab-case slug) and `private`. Admins can archive and lock
+scopes; the read contract reports a locked scope, or a muted member on a
+shared scope, as not writable. An authored private scope is visible in the
+read contract to its author alone.
 
-The MCP endpoint `/mcp` exposes five tools to the connected model:
+<details>
+<summary><b>REST endpoints</b></summary>
 
-| Tool                  | What it does                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `memory_remember`     | Append (or upsert on `key`) a memory. Caller picks `scope`, `type`, optional `key`.            |
-| `memory_recall`       | Read memories. Filters: `scope`, `type`, substring `query`, optional `include_global`.         |
-| `memory_forget`       | Delete by `id` or by `(scope, key)`. Private rows protected by owner check.                    |
-| `memory_scopes`       | List scopes visible to the caller (private + every shared scope).                              |
-| `memory_load_context` | Typed digest grouped by type (decision / constraint / convention / glossary / open_question / status), capped per group. |
+| Path | Methods | Permission |
+|---|---|---|
+| `/api/auth/login`, `/api/auth/logout`, `/api/auth/callback` | GET | sign-in flow |
+| `/api/auth/me` | GET, PATCH | authenticated |
+| `/api/sessions`, `/api/sessions/{id}`, `/api/sessions/logout-others` | GET, DELETE, POST | authenticated (own sessions) |
+| `/api/credentials`, `/api/credentials/{id}` | GET, DELETE | authenticated (own credentials) |
+| `/api/overview` | GET | `platform.tenant.read` |
+| `/api/settings` | GET / PATCH | `platform.tenant.read` / `platform.tenant.configure` |
+| `/api/scopes` | GET / POST | `platform.tenant.read` / `platform.scope.create` |
+| `/api/scopes/{slug}`, `{slug}:archive`, `:unarchive`, `:lock`, `:unlock` | PATCH, POST | `platform.scope.update` |
+| `/api/users`, `/api/users/directory` | GET | `platform.member.read` |
+| `/api/users` | POST | `platform.member.admit` |
+| `/api/users/{id}` | PATCH / DELETE | `platform.assignment.update` / `platform.member.admit` |
+| `/api/users/{id}/resend-invite` | POST | `platform.member.admit` |
+| `/api/users/{id}/erase` | POST | `platform.member.end` |
+| `/api/connector`, `/api/connector/secret/rotate` | GET / POST | `platform.tenant.read` / `platform.tenant.configure` |
+| `/api/version` | GET | none |
+| `/api/public/waitlist-intake` | POST | none (rate-limited at the edge) |
+| `/api/internal/erase-subject`, `/api/internal/purge-tenant` | POST | shared bearer secret; refused with 503 when unset |
+| `/q/health` | GET | none |
 
-There is also an MCP resource `memory://{scope}` listing scope contents.
+</details>
 
-Tool returns are **structured JSON** (MCP `structuredContent`) so the
-model can parse fields reliably rather than re-parsing prose.
+<details>
+<summary><b>Team settings</b></summary>
 
----
+A single `team_settings` row per tenant holds runtime policy, edited through
+`/api/settings`:
 
-## Data model & access control
+| Setting | Values | Meaning |
+|---|---|---|
+| `writePolicy` | `ask` (default), `project`, `global` | Where a write goes when the caller names no scope. `ask` returns a prompt to choose; private is never the default. |
+| `defaultScopeSlug` | a project slug | Required when `writePolicy` is `project`; must be an active project scope. |
+| `createScopes` | `admins` (default), `members` | Who may create new project scopes. |
 
-Six fixed entry types, two scope kinds, one invariant.
+</details>
 
-**Types** (taxonomy is intentionally small):
+## Quick start
 
-| Type            | Use for                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| `decision`      | A settled choice the team committed to.                              |
-| `convention`    | A shared way of doing things; the default.                           |
-| `constraint`    | A hard boundary that must not be crossed.                            |
-| `open_question` | Unresolved; needs an owner and an answer.                            |
-| `glossary`      | A term defined so everyone means the same thing.                     |
-| `status`        | The current state of something in motion.                            |
-
-**Scopes:**
-
-- `private` — visible/editable **only** to its owner. Always available to
-  every user as their personal space. **No** other user, **no** admin, and
-  **never** the admin console can reach it (see ADR-0003).
-- `project` — team-shared, addressed by a stable kebab slug
-  (`atlas-web`, `billing-platform`, …). Members read, admins manage.
-- `global` — exactly one per team, the always-on baseline the assistant
-  reads first.
-
-**Invariant.** Private rows are unreachable from any admin code path —
-enforced at the data-access layer via a separate repository class with
-no method that can return private rows. The release-gate smoke test
-(`PrivateIsolationTest`) proves it on every build.
-
----
-
-## Settings
-
-A singleton `team_settings` row drives runtime policy:
-
-| Setting          | Values                                  | Meaning                                            |
-| ---------------- | --------------------------------------- | -------------------------------------------------- |
-| `writePolicy`    | `ask` (default) / `project` / `global`  | What `memory_remember` does when `scope` is omitted. `ask` returns a structured prompt asking the user; private is **never** the default. |
-| `defaultScopeSlug` | a project slug                        | Only used when `writePolicy = project`. If it goes archived/missing, the resolver falls back to `ask` at runtime without mutating the row. |
-| `createScopes`   | `admins` (default) / `members`          | Who may create new project scopes.                 |
-
-Admins edit these in the console; the changes take effect immediately.
-
----
-
-## Quick start (Dev)
+You need JDK 21, Maven 3.9 and a running Docker (the tests start PostgreSQL
+containers).
 
 ```bash
-cp .env.example .env
-# edit .env — set domain + secrets (or accept the dev defaults)
-just up                       # postgres + keycloak + backend + caddy
+git clone https://github.com/Kumbuka-ai/kumbuka-server.git
+cd kumbuka-server/backend
+mvn -B -ntp verify -Pintegration
 ```
 
-Then visit `https://<your-domain>` (whatever you set `KUMBUKA_DOMAIN` to).
+This builds all four modules and runs the unit tests and the integration tests
+against a real PostgreSQL.
 
-Common targets:
+### Run the stack locally
 
 ```bash
-just up                 # bring the full stack up
-just infra              # only postgres + keycloak + caddy
-just logs               # tail logs; e.g. just logs kumbuka-backend
-just ps                 # show running services
-just psql               # psql shell into the kumbuka database
-just test               # backend unit tests
-just clean              # tear down + DROP volumes (destroys data)
+cp .env.example .env     # set KUMBUKA_DOMAIN, KC_HOSTNAME and every secret
+just up                  # postgres + keycloak + kumbuka-backend + caddy
 ```
 
-The login screen, the account console, and the invitation / verification /
-password-reset emails are all themed by the **kumbuka** Keycloak theme, which
-— along with both realm definitions and the production image — now lives in its
-own repository: **[kumbuka-keycloak](https://github.com/kumbuka-ai/kumbuka-keycloak)**.
-Both dev and prod consume the same published image
-`ghcr.io/kumbuka-ai/kumbuka-keycloak`, pinned via `KEYCLOAK_VERSION`. Theme and
-realm edits, and the build/verify loop, happen in that repo.
+Caddy terminates TLS with an internal certificate and serves the API under
+`https://$KUMBUKA_DOMAIN/api/` and Keycloak under `https://$KC_HOSTNAME/`.
+Without `just`, run `docker compose --profile app up -d --build`.
 
-To exercise the email surfaces, bring up MailHog:
+> [!IMPORTANT]
+> **Keycloak image.** The compose files expect a Keycloak image that already
+> carries the realm `kumbuka` with the clients `kumbuka-admin` (confidential,
+> standard flow) and `kumbuka-backend` (a service account that may manage the
+> realm's users). That image is not published publicly; point the
+> `keycloak` service at an image or realm import of your own.
+
+> [!IMPORTANT]
+> **Finish a fresh installation once.** After the first successful start, move
+> Flyway's history into the `platform` schema, or the second start is refused:
+>
+> ```bash
+> PSQL="docker compose exec -T postgres psql" ./deploy/upgrade/finish-fresh-install.sh
+> ```
+>
+> Pass `KUMBUKA_DB_USER` and `KUMBUKA_DB_NAME` if you changed them in `.env`.
+> The script is idempotent. Background and the matching upgrade step for an
+> existing installation are in [`deploy/upgrade/README.md`](deploy/upgrade/README.md).
+
+The admin console is a separate web application. Caddy forwards every path
+outside `/api` to the console service on port 3000 and answers 502 while none
+is running; the API stays fully usable.
+
+<details>
+<summary><b>Other <code>just</code> targets</b></summary>
 
 ```bash
-docker compose --profile app --profile dev-mail up -d
-# MailHog UI:   http://localhost:8025
+just infra          # only postgres + keycloak + caddy
+just logs [service] # follow logs, e.g. just logs kumbuka-backend
+just ps             # running services
+just psql           # psql shell into the kumbuka database
+just test           # backend unit tests
+just test-it        # backend unit + integration tests
+just caddy-validate # check the Caddyfile
+just clean          # tear down and DROP the volumes (destroys data)
 ```
 
-See [ADR-0010](docs/adr/0010-keycloak-theme.md) for the theme's scope, parent
-themes, and packaging decisions.
+To catch Keycloak's e-mails locally, add MailHog:
+`docker compose --profile app --profile dev-mail up -d` (UI on
+`http://localhost:8025`).
 
-> Dev test users are no longer seeded by a realm import here — create them via
-> the Keycloak admin console or `kcadm.sh` against the running `kumbuka` realm.
+</details>
 
----
+### Production shape
 
-## Production deploy
+[`docker-compose.prod.yml`](docker-compose.prod.yml) is a reference for a
+deployment behind an existing reverse proxy: no Caddy of its own, images pulled
+from GHCR by tag (`KUMBUKA_VERSION`), healthchecks on every service. The server
+image is `ghcr.io/kumbuka-ai/kumbuka-backend:<version>`.
+[`deploy/caddy/kumbuka.caddy`](deploy/caddy/kumbuka.caddy) is the matching
+snippet to `import` into the host Caddyfile, and
+[`.env.prod.example`](.env.prod.example) the environment template.
 
-See [ADR-0012](docs/adr/0012-deploy-topology.md) for the topology
-decisions. In short: the production stack does **not** ship its own
-Caddy. It assumes an existing Caddy is already running on the host and
-joins its docker network. The kumbuka images are pulled from GHCR by
-tag.
+## Configuration
 
-Three pieces in this repo together describe a production deploy:
+The server reads these environment variables (defaults from
+[`application.properties`](backend/server/src/main/resources/application.properties)).
 
-| File | Role |
+| Variable | Default | Meaning |
+|---|---|---|
+| `QUARKUS_DATASOURCE_JDBC_URL`, `_USERNAME`, `_PASSWORD` | none | PostgreSQL connection. When absent (e.g. in tests), Quarkus Dev Services starts a container. |
+| `KUMBUKA_OIDC_ISSUER` | `https://dev.kumbuka.ai/auth/realms/kumbuka` | Issuer of the realm the console signs in against. |
+| `KUMBUKA_ADMIN_CLIENT_ID` | `kumbuka-admin` | Confidential web-app client of the console. |
+| `KUMBUKA_ADMIN_CLIENT_SECRET` | placeholder | Its secret. Change it. |
+| `KUMBUKA_KEYCLOAK_URL` | `https://dev.kumbuka.ai/auth` | Keycloak base URL for the Admin REST client. |
+| `KUMBUKA_BACKEND_CLIENT_ID` | `kumbuka-backend` | Service-account client for user management. |
+| `KUMBUKA_BACKEND_CLIENT_SECRET` | placeholder | Its secret. Change it. |
+| `KUMBUKA_PUBLIC_BASE_URL` | `https://dev.kumbuka.ai` | Public base URL of the console and API. |
+| `KUMBUKA_AUTH_BASE_URL` | `https://auth.dev.kumbuka.ai` | Public base URL of Keycloak. |
+| `KUMBUKA_REALM` | `kumbuka` | Realm name. |
+| `KUMBUKA_CONNECTOR_CLIENT_ID` | `kumbuka-connector` | Client id the console's connector card shows. |
+| `KUMBUKA_MCP_PUBLIC_URL_TEMPLATE` | empty | Connector endpoint the console shows. Empty: none is shown, since this service serves no MCP endpoint itself. |
+| `KUMBUKA_INTERNAL_ERASURE_TOKEN` | empty | Bearer secret of the two internal erasure endpoints. Empty: both refuse with 503. |
+| `KUMBUKA_INTERNAL_ERASURE_TOMBSTONE` | `__former-member__` | Subject that replaces an erased member in scope provenance. |
+
+The compose files additionally use `KUMBUKA_DOMAIN`, `KC_HOSTNAME`,
+`ACME_EMAIL`, the database names, users and passwords, and
+`KEYCLOAK_VERSION`; see [`.env.example`](.env.example).
+
+## Development
+
+```bash
+cd backend
+mvn -B -ntp test                    # unit and @QuarkusTest suites
+mvn -B -ntp verify -Pintegration    # plus the *IT integration tests
+```
+
+| Layer | Where | What it runs against |
+|---|---|---|
+| Unit and component | `src/test/java/**/*Test.java` (Surefire) | Quarkus test runtime; PostgreSQL via Dev Services where a test needs a database |
+| Integration | `src/test/java/**/*IT.java` (Failsafe, profile `integration`) | Real PostgreSQL containers; the tenancy and read-contract tests run under the service roles and their grants |
+| Read-contract probes | [`deploy/read-contract/`](deploy/read-contract/README.md) | Shell probes that migrate throwaway PostgreSQL containers and check every grant of the read contract, including red probes |
+
+Boundary tests also run on every build: one fails if code of the former
+memory engine reappears in this service (`MemoryEngineIsOutOfTheCoreTest`),
+others hold the declared permissions against the catalogue.
+
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs `mvn verify -Pintegration`,
+builds the image from the tested build, checks that the application is in it,
+scans it with Trivy, runs SonarCloud, validates the Caddyfile and renders the
+compose config. Further workflows: `security` (Semgrep, Trivy, Gitleaks),
+`source hygiene`, `migration hygiene` and `docs fragment check`.
+
+A release is a tag `vX.Y.Z`. [`release.yml`](.github/workflows/release.yml)
+runs the suite at the tag, pushes the scanned image as
+`ghcr.io/kumbuka-ai/kumbuka-backend:{vX.Y.Z,X.Y.Z,latest}`, and deploys the
+libraries to GitHub Packages:
+
+| Artifact | Contents |
 |---|---|
-| `docker-compose.prod.yml` | The stack (postgres + kumbuka-keycloak + kumbuka-backend + kumbuka-console). Images come from GHCR by version tag; no Caddy here. |
-| `deploy/caddy/kumbuka.caddy` | Caddyfile snippet for the host Caddy. `import` it from the host Caddyfile. |
-| `.env.prod.example` | Production env template — set `KUMBUKA_VERSION`, `CADDY_NETWORK`, hostnames, secrets. |
+| `ai.kumbuka:kumbuka-server` | The Quarkus application as a library (with a Jandex index) |
+| `ai.kumbuka:kumbuka-spi` | Tenancy interfaces (`TenantResolver`, `TenantContext`); no runtime dependencies |
+| `ai.kumbuka:kumbuka-security-contract` | The facts of a call, the refusal reasons, the facts interface; pure Java |
+| `ai.kumbuka:kumbuka-security-quarkus` | The Quarkus binding of the permission check and its conformance guard |
 
-Minimal hand-deploy on a host that's already set up:
-
-```bash
-docker login ghcr.io -u <your-gh-user> --password-stdin < /etc/kumbuka/ghcr.pat
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-```
-
-How deploys are automated beyond that — pull scripts, health gates,
-rollback — is a property of your hosting environment, not of this
-repository. Treat the files above as the reference shape for a
-compose-based deploy behind an existing reverse proxy, and wire them
-into your own operations.
-
----
-
-## Connecting Claude clients
-
-All clients use the same OAuth-discovered flow: the URL is all you
-enter — there is no client id and no client secret. The client first hits
-`/mcp`, gets a `401` with a `WWW-Authenticate` header pointing at
-`/.well-known/oauth-protected-resource`, then runs the authorization-code
-flow with PKCE against Keycloak, identifying itself through its published
-client metadata or dynamic client registration at first authorization.
-The backend validates the token's `aud` claim before letting any tool
-call through.
-
-### claude.ai (web) — custom connector
-
-1. **Settings → Connectors → Add custom connector.**
-2. Fill in:
-   - **Name:** `kumbuka`
-   - **URL:** `https://mcp.kumbuka.ai/mcp` (an example — your deployment's MCP host)
-3. Click **Connect**. claude.ai discovers the auth server via PRM, opens
-   a Keycloak login window, and on consent stores the resulting token
-   server-side.
-4. The five `memory_*` tools should now appear under the connector. Pin
-   the connector to any project where you want kumbuka active.
-
-### Claude Desktop
-
-Claude Desktop's in-app **Connectors** UI takes the same URL:
-
-1. **Settings → Connectors → Add custom connector.**
-2. **URL:** `https://mcp.kumbuka.ai/mcp` (your deployment's MCP host).
-3. Sign in to Keycloak when prompted.
-
-If your Desktop build is older and doesn't expose the in-app connector
-manager, fall back to the [mcp-remote](https://github.com/geelen/mcp-remote)
-shim in `~/Library/Application Support/Claude/claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "kumbuka": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://mcp.kumbuka.ai/mcp"
-      ]
-    }
-  }
-}
-```
-
-`mcp-remote` opens a browser window for the OAuth flow on first connect
-and caches the refresh token locally.
-
-### Claude Code
-
-Add the server once globally and Claude Code picks it up across projects:
-
-```bash
-claude mcp add --transport http kumbuka https://mcp.kumbuka.ai/mcp
-```
-
-Or per project, add to `.claude/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "kumbuka": {
-      "type": "http",
-      "url": "https://mcp.kumbuka.ai/mcp"
-    }
-  }
-}
-```
-
-Run `claude` once; you'll be redirected to Keycloak to authorise. After
-consent the token is cached and subsequent sessions reuse it.
-
-> **Note.** Claude Code only loads MCP servers from `.claude/settings.json`
-> at session start. If you change the config mid-session, restart `claude`.
-
-### Claude Mobile
-
-Same custom-connector dialog as claude.ai web. The OAuth flow opens the
-in-app browser; on consent the connector becomes available to enable in
-any project.
-
----
-
-## Using kumbuka in a project — best practices
-
-The taxonomy and the scope split are deliberately small. Keeping them
-small is what makes the memory useful — a dumping ground for every chat
-fragment quickly becomes noise the model has to wade through.
-
-### When to write — and when not to
-
-**Write** when the conversation produced:
-
-- A choice the team is now committed to (`decision`).
-- A new convention or default ("we use Conventional Commits") (`convention`).
-- A hard boundary worth surfacing on future similar work
-  (`constraint` — "money is integer minor units, never floats").
-- A question that's now blocking and needs an owner (`open_question`).
-- A term whose meaning the team formalises (`glossary`).
-- A status that someone in two days will need to know (`status` — "v2.4
-  canary at 10% since 2026-06-02").
-
-**Don't write**:
-
-- Ephemeral exploration ("what if we tried X?" — once you decide, write
-  the decision, not the exploration).
-- Speculation the team hasn't actually committed to.
-- Information that's already obviously discoverable from code or commit
-  messages.
-- Conversation transcripts. Memory is for the conclusion, not the trail.
-
-### Pick a scope on purpose
-
-- **`private`** — your personal scratchpad. Drafts, "remind me later",
-  open threads only you care about. The team can't see it; even the admin
-  console can't see it. Use freely but don't park team knowledge here.
-- **`project`** — the default home for project-specific work. Tie the
-  slug to the repo / service name (`atlas-web`, `billing-platform`).
-  Members write here when working on that thing.
-- **`global`** — the team-wide baseline. Anything that applies across
-  every project goes here: language conventions, infra rules,
-  compliance constraints, the team-wide glossary. Keep it lean.
-
-If unsure, ask the user. The `writePolicy=ask` default exists exactly
-for this — `memory_remember` without `scope` returns a structured
-"please specify" prompt that lists available scopes, so the model can
-relay the question instead of guessing.
-
-### Naming keys
-
-Optional, but recommended for anything the model might want to update
-later. Convention: lowercase, dot- or kebab-separated namespaces.
+## Project layout
 
 ```
-auth.session-length           // open question about token lifetime
-db.system-of-record           // a decision
-infra.iac                     // a convention
-release.v2-4                  // current status
-term.canary                   // glossary entry
-bundle.budget                 // a constraint
-```
-
-The same key in the same scope, by the same author, upserts in place
-on the next `memory_remember`. Pick a slug-like key when the entry has
-a single canonical answer; leave key empty for one-shot status notes.
-
-### The `agent` author
-
-When a memory is written by Claude through `/mcp`, the row carries
-`source = mcp`. The console renders an "agent" badge next to the
-author's name to make the provenance obvious. The actual author is
-still the real human under whose token the write happened (ADR-0008)
-— there's no `agent` Keycloak account.
-
----
-
-## Suggested prompts
-
-These are starting points. Edit them to your team's voice and the
-specific project once you've used kumbuka for a week or two and you
-notice the friction points.
-
-### Project Instructions (claude.ai Projects)
-
-Paste into a Claude project's **Instructions** so every chat in that
-project loads context and follows the same memory protocol:
-
-````
-You have a kumbuka memory connector attached. Use it as follows.
-
-ON CONVERSATION START
-- Call `memory_load_context` with no scope to get the typed digest
-  across global + all shared scopes I can see. Read the decisions and
-  constraints first — they bound what's possible.
-- If we're working on a specific project, call `memory_load_context`
-  again with `scope=<that project's slug>` for the project view.
-
-DURING THE CONVERSATION
-When something in the discussion is worth remembering, propose a
-write — don't write silently. Use these types:
-- `decision` for a settled choice we just made
-- `convention` for a new shared default
-- `constraint` for a hard boundary
-- `open_question` for unresolved threads with no owner yet
-- `glossary` when we define a term
-- `status` for the current state of something in motion
-
-For every proposed write tell me:
-1. the type
-2. the scope (`global`, a project slug, or `private` — pick `private`
-   only when I asked you to)
-3. a stable `key` (lowercase, dot/kebab) if the entry should be
-   updatable later
-4. a one- or two-sentence content
-
-If `memory_remember` returns a `PromptForScope` (the team's writePolicy
-is `ask`), surface its `reason` to me verbatim and ask which scope.
-Don't silently fall back to `private`.
-
-WHEN I ASK A QUESTION ABOUT "WHAT DID WE DECIDE / WHAT'S THE CONVENTION"
-Call `memory_recall` with a substring query before answering from your
-own model knowledge. Cite the memory's `key` (or id) in your answer.
-
-NEVER
-- Write conversation transcripts to memory.
-- Write to my `private` scope unless I explicitly ask.
-- Drop entries with the same `key` without telling me you're overwriting.
-````
-
-### `CLAUDE.md` for Claude Code
-
-For repos using Claude Code, add this to the project's `CLAUDE.md` (or
-extend an existing one). Edit the project slug to match the scope you
-created in the console.
-
-````markdown
-# Working with kumbuka memory
-
-This repo has a kumbuka MCP connector configured. The project slug for
-this codebase is `atlas-web` (rename when copying).
-
-## Load context at session start
-
-Before reading any code, call:
-
-```
-memory_load_context(scope="atlas-web")
-memory_load_context(scope="global")
-```
-
-Read the `decision` and `constraint` buckets first. If the user's
-request conflicts with a stored constraint, surface the constraint
-before making the change — don't silently violate it.
-
-## Capture what the session produces
-
-- A new architectural decision → `memory_remember type=decision`
-  in `atlas-web` (or `global` if it spans projects).
-- A coding convention worth applying repo-wide → `type=convention`.
-- A new "don't do this" → `type=constraint`.
-- An open thread the user wants tracked → `type=open_question`.
-- New domain term → `type=glossary`.
-
-Always:
-- Use a stable `key` for anything updatable
-  (e.g. `db.system-of-record`, `bundle.budget`, `forms.validation`).
-- Propose the scope and wait for the user to confirm. Don't default to
-  `private`.
-- Skip the write if the discussion was exploratory and we didn't land
-  on a conclusion.
-
-## Updating existing memories
-
-If `memory_recall` finds an entry with the same `key` you're about to
-write, you're updating it — surface the existing content to the user
-before overwriting so they can confirm the change is intentional.
-````
-
-### App developer prompt (Claude API)
-
-If you're building an application against the Claude API and want it to
-use kumbuka, pass the MCP server in the request and add a system prompt
-along these lines:
-
-```
-You have access to the kumbuka memory MCP server.
-
-Workflow:
-1. At session start, call memory_load_context() once with no scope.
-2. When you make a recommendation, ground it in memories you recall
-   first. Cite the memory key in your answer when relevant.
-3. When the user gives explicit feedback that should persist
-   ("from now on we...", "don't do X anymore"), propose a memory
-   write with the appropriate type and ask for the scope.
-4. Never write to scope=private without explicit user instruction.
-5. Don't write speculative or in-progress content.
-```
-
----
-
-## Verification
-
-### Automated (fast)
-
-```bash
-cd backend && mvn test
-```
-
-Runs the in-process test suite, including the **private-isolation smoke test**
-(`PrivateIsolationTest` — the release-gate invariant from ADR-0003) and the
-admin REST surface checks. No Docker needed beyond DevServices Postgres.
-
-### Automated (slow, Testcontainers + Keycloak)
-
-```bash
-cd backend && mvn verify -Pintegration
-```
-
-Runs the Testcontainers-based integration tests, including the OAuth
-end-to-end flow (`E2EOAuthIntegrationIT`) against a real Keycloak under
-a dedicated OIDC-enabled test profile.
-
-### Manual — MCP Inspector
-
-1. `cp .env.example .env`, set secrets, `just up`.
-2. Run the inspector locally:
-   ```bash
-   npx @modelcontextprotocol/inspector
-   ```
-3. In Inspector → **Add Server** → Transport: **Streamable HTTP** →
-   URL: `https://<your-domain>/mcp`.
-4. Inspector triggers the OAuth flow: Keycloak prompts for a user in the
-   `kumbuka` realm (create one via the admin console / `kcadm.sh` first —
-   dev test users are no longer auto-seeded); on consent it returns a token.
-5. Tools tab should list the five `memory_*` tools. Call
-   `memory_remember scope=private` with some content; in a second
-   Inspector session signed in as a different user, call `memory_recall
-   scope=private` and confirm the private content is **not** visible.
-
-Acceptance: the Inspector flow succeeds AND the second user does not
-see the first user's private content. Failure of the second check is a
-security incident.
-
----
-
-## Security warnings
-
-- **Never** expose the service without TLS **and** OAuth. The MCP
-  endpoint trusts bearer tokens; without TLS, tokens leak.
-- All secrets live in `.env`. **Never commit `.env`.** The repo only
-  ships `.env.example` with placeholder values.
-- Change every default password and client secret in `.env` (client
-  secrets are rendered into the realms by the `kumbuka-keycloak` image at
-  boot) before deploying anywhere beyond your laptop.
-- The `kumbuka-keycloak` image runs `kc.sh start --optimized` with proper
-  `KC_HOSTNAME` and HTTPS termination via Caddy — both dev and prod use it.
-- Private memories are an inviolable invariant. `PrivateIsolationTest`
-  must stay green; treat its failure as a security incident, not a
-  flake.
-- A connected AI client can be cut off at any time by **disabling its
-  registered client** in Keycloak — the connector-level kill-switch
-  (there is no connector secret; clients register themselves at first
-  authorization). On a suspected token leak, disable the client and
-  audit the Keycloak event log for token issuance during the suspected
-  window.
-
----
-
-## Repo layout
-
-```
-backend/                multi-module Maven build
-  server/               Quarkus + Java 21 — the MCP server, BFF, and admin API
+backend/
+  pom.xml                  reactor parent (Java 21, Quarkus 3.33.4)
+  Dockerfile               runtime image (Temurin 21 JRE)
+  spi/                     kumbuka-spi
+  security-contract/       kumbuka-security-contract
+  security-quarkus/        kumbuka-security-quarkus
+  server/                  kumbuka-server
     src/main/java/ai/kumbuka/
-      admin/            admin REST resources (scopes, entries, users,
-                        settings, overview, /auth/me)
-      auth/             OIDC tenant resolution
-      config/           typed config mapping (kumbuka.*)
-      domain/           JPA entities + enums + the singleton TeamSettings
-      keycloak/         Keycloak Admin REST client wrapper
-      mcp/              @Tool methods + structured DTOs
-      repo/             MemoryRepository (MCP path),
-                        SharedMemoryRepository (admin path — no private),
-                        ScopeRepository, TeamSettingsRepository
-      service/          write-policy resolution and domain services
-      wellknown/        /.well-known/oauth-protected-resource (RFC 9728)
-    src/main/resources/
-      application.properties
-      db/migration/     Flyway migrations
-  spi/                  the tenancy SPI published for composition builds
-postgres/               init-db.sh (creates keycloak + kumbuka DBs)
-ops/                    operator-side compose + scripts consuming released images
-deploy/caddy/           Caddyfile snippet for a host Caddy
-docs/                   the ADR record (docs/adr/) and historical design documents
-assets/brand/           kumbuka logos in light + dark + lockup variants
-docker-compose.yml      dev orchestration
-docker-compose.prod.yml production stack reference
-Caddyfile               TLS termination + path routing (dev)
-justfile                common dev targets
-.env.example            template — copy to .env
+      admin/               REST resources of the console API
+      audit/               governance audit writer
+      auth/                OIDC tenant selection, call facts, system roles
+      config/              typed configuration (kumbuka.*)
+      domain/              entities: team, scope, settings, user, tag, audit
+      erasure/             member erasure and tenant purge
+      keycloak/            Keycloak Admin REST wrapper
+      repo/                repositories, including the scope-access view
+      service/             write policy and scope rules
+      tenancy/             tenant resolution and database binding
+      version/, waitlist/  version endpoint, public waitlist intake
+    src/main/resources/db/migration/   Flyway migrations
+deploy/
+  caddy/                   snippet for a host Caddy
+  upgrade/                 one-off database steps (fresh install, upgrades)
+  read-contract/           probes for the published read contract
+postgres/init-db.sh        creates the keycloak and kumbuka databases
+ops/                       operator-side deploy scripts consuming released images
+docker-compose.yml         local stack
+docker-compose.prod.yml    production reference
+Caddyfile                  TLS and routing for the local stack
+justfile                   common targets
 ```
+
+## Part of Kumbuka
+
+| Repository | What it is |
+|---|---|
+| [kumbuka](https://github.com/Kumbuka-ai/kumbuka) | Start here: what Kumbuka is, its concepts and documentation |
+| [kumbuka-server](https://github.com/Kumbuka-ai/kumbuka-server) | **(this repository)** The core management service: scopes, members, settings and the tenancy directory |
+| [kumbuka-memory](https://github.com/Kumbuka-ai/kumbuka-memory) | Memory service: curated rules, decisions and conventions |
+| [kumbuka-dispatch](https://github.com/Kumbuka-ai/kumbuka-dispatch) | Dispatch service: commissioned work and its returns |
+| [kumbuka-worklist](https://github.com/Kumbuka-ai/kumbuka-worklist) | Worklist service: the inventory of what is to be done |
+| [kumbuka-documents](https://github.com/Kumbuka-ai/kumbuka-documents) | Documents service |
+| [kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards) | Conformance kit: one set of guards run against every service |
+| [kumbuka-designsystem](https://github.com/Kumbuka-ai/kumbuka-designsystem) | Design tokens, components and rules for the Kumbuka interfaces |
+| [cimd-proxy](https://github.com/Kumbuka-ai/cimd-proxy) | OAuth 2.1 server that lets MCP clients connect by URL alone |
+| [workflows](https://github.com/Kumbuka-ai/workflows) | Shared CI security gates as reusable GitHub workflows |
 
 ## Contributing
 
-Decisions land as ADRs under `docs/adr/`. Code changes that touch
-access-control or auth topology require updating the relevant ADR in the
-same PR. The private-scope invariant is non-negotiable — if you find
-yourself adding a method to `SharedMemoryRepository` that could return a
-private row, stop and re-read ADR-0003.
+Pull requests are welcome. Three rules are worth knowing before you start:
+
+- **Applied migrations are immutable.** Add a new `V<n>__*.sql`; never edit one
+  that has shipped. The `migration hygiene` workflow enforces it.
+- **Public source carries no internal references.** Explain the reasoning in
+  words in code comments. The `source hygiene` workflow enforces it.
+- **Every database path gets an integration test** against a real PostgreSQL,
+  not only a mocked one.
+
+## Security
+
+- Never expose the service without TLS. Keep secrets in `.env`, which is
+  ignored by git; the repository ships only `.env.example` and
+  `.env.prod.example` with placeholders. Change every default password and
+  client secret before deploying anywhere but your laptop.
+- Bind PostgreSQL, Keycloak and the server to the internal Docker network only;
+  in the local stack only Caddy publishes ports.
+- Set `KUMBUKA_INTERNAL_ERASURE_TOKEN` only where the internal erasure
+  endpoints are meant to be called, and to a long random value.
+
+## License
+
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
+
+© 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
