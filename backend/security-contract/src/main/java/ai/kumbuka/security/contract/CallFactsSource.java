@@ -9,8 +9,8 @@ package ai.kumbuka.security.contract;
 import java.util.Optional;
 
 /**
- * The one interface through which an edition supplies the facts of the
- * current call. Each edition implements it once; a service embeds the
+ * The one interface through which a build supplies the facts of the
+ * current call. Each build implements it once; a service embeds the
  * binding and one implementation, and no part of the contract or the binding
  * ships one.
  *

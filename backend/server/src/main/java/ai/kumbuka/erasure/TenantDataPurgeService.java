@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.domain.Scope;
@@ -8,10 +14,9 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 /**
- * Phase 3 follow-up — drop the OSS-side data for a fully-purged tenant.
+ * Drop this service's data for a fully-purged tenant.
  *
- * <p>This is the OSS counterpart to the ops-console's 30-day purge cron
- * (ADR-0015). Once every member of a tenant has been erased via
+ * <p>This is this service's counterpart to the provider's 30-day purge job. Once every member of a tenant has been erased via
  * {@link MemberErasureService#eraseSubject}, the tenant's scopes, its
  * team_settings and its team row are still on disk. This service drops them in
  * dependency order so the tenant leaves no orphans on the core's side.
@@ -70,7 +75,7 @@ public class TenantDataPurgeService {
         int teamDeleted) {}
 
     /**
-     * Drop everything tenant-owned in the OSS schema for the current
+     * Drop everything tenant-owned in this service's schema for the current
      * tenant context. Returns the per-table counts so the caller can
      * audit the outcome.
      *

@@ -1,3 +1,11 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+
 /* ============================================================
    kumbuka.ai · Keycloak LOGIN theme — shared stylesheet
    Design reference (maps to a Keycloakify/FreeMarker login theme).
@@ -5,8 +13,7 @@
 
    Canonical look: deep-ink editorial. Radius 0. No shadows. One orange.
    In a real theme this becomes  theme/kumbuka/login/resources/css/kumbuka.css
-   and the markup below maps 1:1 to the .ftl templates (see handoff).
-   SPDX-License-Identifier: AGPL-3.0-only
+   and the markup below maps 1:1 to the .ftl templates.
    ============================================================ */
 
 :root {

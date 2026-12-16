@@ -195,7 +195,4 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --profile app config > /dev/null
-      - name: compose config (prod-kc profile)
-        run: |
-          docker compose --profile app --profile prod-kc config > /dev/null
 

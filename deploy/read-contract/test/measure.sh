@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
-# measure.sh — step 0 of sprint/186.6: what the contract is TODAY, before a
-# line of V24 is written. Every answer here is read out of a real database at
+# measure.sh — step 0: what the contract is at V23, before a
+# line of V24 is applied. Every answer here is read out of a real database at
 # V23, never out of a file and never out of a memory of one.
 # ===========================================================================
 set -uo pipefail
@@ -14,12 +20,12 @@ hdr() { printf '\n==============================================================
 say() { printf -- '--- %s\n' "$*"; }
 
 # ---------------------------------------------------------------------------
-# The ops-console bootstrap file M2 installs verbatim.
+# The deployment bootstrap file M2 installs verbatim.
 #
-# It lives in a SIBLING repository, so no path out of this checkout is true
-# everywhere: the workspace holds `server/` and `ops-console/` next to each
-# other, a git worktree under `.claude/worktrees/` is next to neither, and a CI
-# checkout of this repository alone does not contain the file at all. So the
+# This repository does not ship it, so no path out of this checkout is true
+# everywhere: a checkout may sit next to the repository that holds it, a git
+# worktree under `.claude/worktrees/` is next to nothing, and a CI checkout of
+# this repository alone does not contain the file at all. So the
 # lookup walks up from this checkout until it finds a directory that holds both,
 # and TENANT_ROUTING_FN overrides the search outright.
 #
@@ -44,7 +50,7 @@ resolve_tenant_routing_fn() {   # sets TENANT_ROUTING_FN
     [[ "$d" == "/" ]] && break
     d="$(dirname "$d")"
   done
-  die "$BOOTSTRAP_REL is in no directory from $SERVER_ROOT up to /. It belongs to the sibling ops-console repository, which this checkout does not contain. Set TENANT_ROUTING_FN to the path of 08-tenant-routing-fn.sql and run again."
+  die "$BOOTSTRAP_REL is in no directory from $SERVER_ROOT up to /. It belongs to a deployment bootstrap, which this checkout does not contain. Set TENANT_ROUTING_FN to the path of 08-tenant-routing-fn.sql and run again."
 }
 
 # Before the container, so a missing file costs a second rather than a chain.
@@ -100,7 +106,7 @@ say "kumbuka_memory:"
 bound kumbuka_memory "$TENANT_A" "$ALICE" "SELECT * FROM platform.scope_access ORDER BY slug"
 
 hdr "M2 — does team_tenant_id_by_alias still resolve after V23?"
-say "installing the ops-console bootstrap definition verbatim:"
+say "installing the deployment bootstrap definition verbatim:"
 say "  $TENANT_ROUTING_FN"
 sqlq "ALTER ROLE kumbuka_ops_reader RENAME TO kumbuka_operator" >/dev/null
 docker exec -i "$CT" psql -v ON_ERROR_STOP=1 -U "$MIGRATOR" -d "$DB" -q \
@@ -167,7 +173,7 @@ say "where privacy actually sits — the memory table's owner column:"
 sql "SELECT column_name FROM information_schema.columns
       WHERE table_schema='public' AND table_name='memory' AND column_name IN ('owner_subject','scope_id')"
 # The rule over that column used to be read out of the core's repository here.
-# It is not the core's any more (sprint 188.8): the memory engine ships in
+# It is not the core's any more: the memory engine ships in
 # kumbuka-memory, and this measurement stops at what the CHAIN says, which is
 # the only half it can read from this repository anyway.
 

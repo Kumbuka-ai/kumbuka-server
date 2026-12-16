@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.domain.Scope;
@@ -7,13 +13,13 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 /**
- * Apply the per-data-class erasure policy from ADR-0015 to the administrative
+ * Apply the per-data-class member-erasure policy to the administrative
  * data the core owns, within the current tenant context.
  *
  * <p>One write: <strong>scope provenance — tombstoned.</strong>
  * {@code UPDATE scope SET created_by = tombstone WHERE created_by = ?}. Scopes
  * the member created stay (team knowledge); their authorship metadata is
- * anonymized (consistent with ADR-0008: server-derived authorship).
+ * anonymized (authorship stays server-derived).
  *
  * <p><strong>The content half of the policy is no longer discharged here.</strong>
  * Deleting a member's private entries and tombstoning their shared authorship

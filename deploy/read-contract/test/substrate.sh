@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
 # substrate.sh — the throwaway cluster every read-contract probe runs against.
 #
@@ -135,9 +141,9 @@ reset_cluster() {
 # Measured 2026-09-20 on a fresh chain V1..V23 plus this sweep. Nothing in
 # `deploy/bootstrap` closes it either — 14-platform-search-path.sql issues this
 # grant for `kumbuka_operator` and only for it, and 10-owner-normalization.sql
-# issues no grant at all. It is a V23/deploy-path defect and NOT this sprint's
-# to repair (the dispatch's Grenze rules out changing V1..V23 and ops-console),
-# so the substrate does here what a correct deployment has to do, and the defect
+# issues no grant at all. It is a V23/deploy-path defect that this suite does
+# not repair (applied migrations V1..V23 are never edited, and the bootstrap
+# belongs to the deployment), so the substrate does here what a correct deployment has to do, and the defect
 # is reported rather than silently absorbed.
 # THE SAME ORDERING CAUGHT V24's EXECUTE GRANT, for the same reason. V24 reads
 # the core's role out of the catalogue exactly as V23 does — the core's role IS

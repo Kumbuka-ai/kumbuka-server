@@ -45,7 +45,7 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Frozen tenancy SPI (ADR-0011). v1.0.0 contract. -->
+        <!-- Frozen tenancy SPI. v1.0.0 contract. -->
         <dependency>
             <groupId>ai.kumbuka</groupId>
             <artifactId>kumbuka-spi</artifactId>
@@ -119,7 +119,7 @@
             <artifactId>quarkus-smallrye-health</artifactId>
         </dependency>
 
-        <!-- Scheduled jobs (scope_stats refresher; see ADR-0014). -->
+        <!-- Scheduled jobs. -->
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-scheduler</artifactId>
@@ -199,7 +199,7 @@
                 META-INF/kumbuka-server.version is Maven-filtered so the jar
                 carries its OWN artifact version as a readable resource.
                 VersionResource reads it at runtime: in a composition build
-                (the SaaS deployable consumes this module as a dependency and
+                (a downstream deployable consumes this module as a dependency and
                 quarkus.application.version names THAT deployable) the file is
                 the only value that can never drift from what is actually on
                 the classpath. Everything else stays unfiltered — filtering is
@@ -236,8 +236,8 @@
                 </executions>
             </plugin>
             <!--
-                Bake a Jandex index into the published JAR. The commercial
-                SaaS runtime (ops-console/saas-runtime/) consumes this
+                Bake a Jandex index into the published JAR. A downstream
+                composition build consumes this
                 module as a regular Maven dependency and lets its own
                 Quarkus augmentation discover beans here. Without a
                 pre-built index, the consumer would need an explicit
@@ -258,7 +258,7 @@
             </plugin>
             <!--
                 Source jar — published to GitHub Packages so consumers of
-                the kumbuka-server library can step into the OSS sources.
+                the kumbuka-server library can step into its sources.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -391,7 +391,7 @@
                                 <param>HTML</param>
                             </outputFormats>
                             <timestampedReports>false</timestampedReports>
-                            <!-- Phase 1 = baseline only; no mutationThreshold gate yet. -->
+                            <!-- Baseline only; no mutationThreshold gate. -->
                         </configuration>
                     </plugin>
                 </plugins>

@@ -1,3 +1,9 @@
+-- Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- This file is part of Kumbuka and is licensed under the GNU Affero
+-- General Public License v3.0 only. See the LICENSE file in the
+-- repository root for the full licence text.
+
 -- ===========================================================================
 -- stage-f-relocate-history-revert.sql — the way back from
 -- stage-f-relocate-history.sql, in ONE transaction.
@@ -6,11 +12,10 @@
 -- from `platform` back to `public`, drops the two search_path settings, and
 -- takes back the USAGE on `platform` that the relocation GRANTED the runtime
 -- role — and only a grant: a runtime role that OWNS the schema keeps its own
--- access, because the relocation never gave it that (sprint/186.5). Afterwards the
+-- access, because the relocation never gave it that. Afterwards the
 -- database is in the state the relocation found it in — measured, not assumed:
 -- before stage F neither the migrator nor the runtime role has a row in
--- `pg_db_role_setting`, and the runtime role has no USAGE on `platform`
--- (sprint/185.1 part B).
+-- `pg_db_role_setting`, and the runtime role has no USAGE on `platform`.
 --
 -- WHEN IT IS THE ANSWER, AND WHEN IT IS NOT
 --
@@ -20,8 +25,8 @@
 -- what would come back up on a restart — and the old image does not survive
 -- that restart, because Hibernate validates its unqualified entities against
 -- ONE default schema and the relocation has already pointed that schema at
--- `platform` while the tables are still in `public` (measured in sprint/185.2,
--- deviation 2). This file closes that window.
+-- `platform` while the tables are still in `public` (measured). This file
+-- closes that window.
 --
 -- Once V23 HAS been applied it is not the answer and says so. The tables are
 -- in `platform` from then on, so moving the history back would leave a
@@ -257,11 +262,11 @@ BEGIN
     -- what that costs.
     -- Take back the GRANT, and ONLY a grant.
     --
-    -- `has_schema_privilege` stood here until sprint/186.5, and it answers a
+    -- `has_schema_privilege` stood here in an earlier version, and it answers a
     -- different question than the one this step needs: it is true for a role
     -- that was granted USAGE, but ALSO for the schema's OWNER and for a
     -- superuser, neither of whom got it from the forward file. In the
-    -- one-role CE shape that init-db.sh ships — migrator and runtime are the
+    -- one-role shape that init-db.sh ships — migrator and runtime are the
     -- same role, and it ran V21, so it owns `platform` — the old condition
     -- fired and the REVOKE stripped the owner's own ACL entry.
     --
@@ -279,7 +284,7 @@ BEGIN
     -- superuser do not. Revoking nothing where nothing was granted is also
     -- what keeps `touched` honest, which is what decides the closing notice.
     -- RED-ANCHOR-BEGIN owner-safe-revoke (stage-f-probe red-revert-ce replaces
-    -- everything down to RED-ANCHOR-END with the pre-186.5 condition)
+    -- everything down to RED-ANCHOR-END with the earlier condition)
     IF pg_get_userbyid((SELECT nspowner FROM pg_catalog.pg_namespace
                          WHERE nspname = 'platform')) <> runtime
        AND EXISTS (SELECT 1

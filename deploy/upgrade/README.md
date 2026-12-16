@@ -1,3 +1,10 @@
+<!--
+  Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+  SPDX-License-Identifier: AGPL-3.0-only
+  This file is part of Kumbuka and is licensed under the GNU Affero
+  General Public License v3.0 only. See the LICENSE file in the
+  repository root for the full licence text.
+-->
 # Upgrade steps
 
 One-off steps that a database needs and a migration cannot perform. Each file
@@ -30,15 +37,16 @@ psql -U postgres -d kumbuka -v ON_ERROR_STOP=1 -f stage-f-relocate-history.sql
 
 `db` defaults to `kumbuka` and must name the database you are CONNECTED to —
 the history moves in the connected database while `ALTER ROLE ... IN DATABASE`
-uses `db`, so a mismatch would split the two halves apart. Since sprint/186.5
-the file refuses on a mismatch instead of reporting success; pass
+uses `db`, so a mismatch would split the two halves apart. The file refuses on
+a mismatch instead of reporting success; pass
 `-v db=<name>` whenever your database is not called `kumbuka`.
 
 ## `finish-fresh-install.sh`
 
 The one step that finishes a FRESH installation, as a single idempotent
 command. It runs `stage-f-relocate-history.sql` with `migrator` and `runtime`
-both set to the app role, which is the CE shape: one role migrates and runs.
+both set to the app role, which is the shape `postgres/init-db.sh` sets up: one
+role migrates and runs.
 
 ```
 ./finish-fresh-install.sh
@@ -50,8 +58,8 @@ PSQL="docker exec -i kumbuka-postgres psql" ./finish-fresh-install.sh
 
 `init-db.sh` pins the app role's search_path to `platform, public` at creation,
 so `current_schema()` is `public` until V21 creates `platform` and `platform`
-from then on. Flyway keeps its history in `current_schema()`. Measured
-2026-09-20 against PostgreSQL 16 and Flyway 12.0.0:
+from then on. Flyway keeps its history in `current_schema()`. Measured against
+PostgreSQL 16 and Flyway 12.0.0:
 
 ```
 boot 1  Schema history table "public"."flyway_schema_history" does not exist yet
@@ -81,9 +89,8 @@ psql -U postgres -d kumbuka -v ON_ERROR_STOP=1 \
   exists for this application alone.
 * `db` — the database the migrator's setting is scoped to.
 
-Deployments that use the `infra` repository have a wrapper that fills these in
-from the host environment and runs the file inside the Postgres container:
-`scripts/stage-f-relocate-history.sh`.
+A deployment can wrap the file in a script that fills these in from the host
+environment and runs it inside the Postgres container.
 
 
 ### Why the relocation exists
@@ -126,7 +133,6 @@ is still what a restart would bring up — and it does not survive that restart.
 Hibernate resolves an unqualified entity against the connection's *one* default
 schema, and step 2 has already pointed that schema at `platform` while the
 tables are still in `public`; it does not walk the rest of the search_path.
-Measured in sprint/185.2.
 
 **If step 3 fails before `V23` is applied, the way back is
 `stage-f-relocate-history-revert.sql`.** It puts the database back in the state
@@ -145,7 +151,7 @@ It moves `flyway_schema_history` from `platform` back to `public`, resets the
 two search_path settings, and takes the runtime role's `USAGE` on `platform`
 away — the state the relocation found, measured rather than assumed: before
 stage F neither role has a row in `pg_db_role_setting` and the runtime role has
-no `USAGE` on `platform` (sprint/185.1 part B).
+no `USAGE` on `platform`.
 
 ### Running it
 
@@ -153,12 +159,7 @@ no `USAGE` on `platform` (sprint/185.1 part B).
 psql -U postgres -d kumbuka -v ON_ERROR_STOP=1 -f stage-f-relocate-history-revert.sql
 ```
 
-It takes the same three names as the relocation, with the same defaults, and
-the `infra` wrapper runs it under `--revert`:
-
-```
-./scripts/stage-f-relocate-history.sh --revert
-```
+It takes the same three names as the relocation, with the same defaults.
 
 Running it when the database is already back is safe: it reports that and
 changes nothing.

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.domain;
 
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
@@ -19,7 +25,7 @@ import java.util.UUID;
  * Singleton-per-tenant settings row. Backs the admin Settings screen:
  * write-scope policy, optional default project scope, who-may-create-scopes.
  * The connector endpoint URL is computed (not stored) and the connector
- * secret lives in Keycloak (see ADR-0006), so neither appears here.
+ * secret lives in Keycloak, so neither appears here.
  */
 @Entity
 @Table(name = "team_settings")
@@ -55,7 +61,7 @@ public class TeamSettings extends PanacheEntityBase {
     }
 
     /**
-     * Surrogate PK (ADR-0011 §M4). Hibernate 6 DISCRIMINATOR multi-tenancy
+     * Surrogate PK. Hibernate 6 DISCRIMINATOR multi-tenancy
      * auto-populates the {@code @TenantId} column at persist time; that
      * doesn't compose with {@code @Id}. The row stays singleton per
      * tenant via a UNIQUE constraint on {@code tenant_id}.
@@ -64,7 +70,7 @@ public class TeamSettings extends PanacheEntityBase {
     @GeneratedValue(strategy = GenerationType.UUID)
     public UUID id;
 
-    /** Tenant axis — auto-populated by Hibernate (ADR-0011). */
+    /** Tenant axis — auto-populated by Hibernate's discriminator multi-tenancy. */
     @Convert(converter = StringUuidConverter.class)
     @TenantId
     @Column(name = "tenant_id", nullable = false)

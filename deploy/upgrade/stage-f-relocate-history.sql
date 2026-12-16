@@ -1,3 +1,9 @@
+-- Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- This file is part of Kumbuka and is licensed under the GNU Affero
+-- General Public License v3.0 only. See the LICENSE file in the
+-- repository root for the full licence text.
+
 -- ===========================================================================
 -- stage-f-relocate-history.sql — move the Flyway history into `platform` and
 -- point the roles at it, in ONE transaction.
@@ -109,7 +115,7 @@ BEGIN
     END IF;
 
     -- The database this file is CONNECTED to and the one `db` names must be
-    -- the same, and until sprint/186.5 nothing checked it.
+    -- the same, and an earlier version did not check it.
     --
     -- Everything above and below reads and writes the CONNECTED database:
     -- to_regclass, to_regnamespace, and the ALTER TABLE that moves the

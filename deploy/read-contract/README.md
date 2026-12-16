@@ -1,3 +1,10 @@
+<!--
+  Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+  SPDX-License-Identifier: AGPL-3.0-only
+  This file is part of Kumbuka and is licensed under the GNU Affero
+  General Public License v3.0 only. See the LICENSE file in the
+  repository root for the full licence text.
+-->
 # The platform read contract — what `V24` publishes and `V25` completes, and how it is witnessed
 
 `platform.scope_access` and `platform.tenant_id_by_alias` are the two questions
@@ -15,8 +22,8 @@ Postgres containers.
 
 **`platform.tenant_id_by_alias(text) -> uuid`** — an alias to a tenant id, and
 nothing else: no name, no count, no way to tell a disabled tenant from an absent
-one. A service needs it BEFORE it has a tenant to bind, because D-OPS-26 rules
-the tenant id out of the token and leaves only the alias.
+one. A service needs it BEFORE it has a tenant to bind, because the token
+carries no tenant id, only the tenant's alias.
 
 **`platform.scope_access`** — one row per scope the calling subject may enter,
 under two transaction-local settings (`app.tenant_id`, `app.subject`), both
@@ -32,13 +39,12 @@ KEEP=1 ./test/read-contract-probe.sh chain # leave the container up
 ./test/measure.sh                          # step 0: the state at V23
 ```
 
-`measure.sh` installs one file from the SIBLING ops-console repository
-(`ops-console/deploy/bootstrap/08-tenant-routing-fn.sql`). It finds it by
-walking up from this checkout to the workspace that holds both, which a git
-worktree under `.claude/worktrees/` does not sit inside — so set
-`TENANT_ROUTING_FN` to the file's path when the walk cannot reach it. Either
-way the script stops and says so rather than measuring a database that never
-received the definition.
+`measure.sh` installs one file this repository does not ship: the
+tenant-routing function definition (`08-tenant-routing-fn.sql`) from the
+bootstrap of a multi-tenant deployment. It looks for it by walking up from
+this checkout; set `TENANT_ROUTING_FN` to the file's path when the walk cannot
+reach it. Either way the script stops and says so rather than measuring a
+database that never received the definition.
 
 Docker, `mvn` and `javac` must be on PATH — the suite resolves flyway-core in
 exactly the version `backend/server/pom.xml` resolves, so it drives the same
@@ -88,7 +94,7 @@ database already at V24 and measures that the acceptance it belongs to goes red.
 | `red-superuser` | a SELECT grant, asked as superuser then as the service role | green, then red |
 | `red-resolver` | the alias policy on `platform.team` | a KNOWN alias answers NULL |
 | `red-md5guard` | the MD5 guard, cut out of V24 itself | the rename applies, reports success, and the role can no longer log in |
-| `red-core-grant` | V25's grant block, cut out of V25 itself | the core is refused the lookup — the state the finding recorded |
+| `red-core-grant` | V25's grant block, cut out of V25 itself | the core is refused the lookup — the state before V25 |
 | `red-core-verify` | V25's grant alone, its read-back left standing | the migration refuses to finish instead of reporting a grant it did not issue |
 
 `red-md5guard`, `red-core-grant` and `red-core-verify` are the probes that
@@ -118,11 +124,11 @@ The `IN THE DATABASE` part is not decoration: a shared catalogue's ACL is stored
 per database. Granted in one, `has_table_privilege` answers true there and false
 in the next database of the same cluster.
 
-Today's deployment is unaffected — it migrates the core as the superuser
-(`QUARKUS_FLYWAY_USERNAME` in `infra/compose.prod.yml`). The stage-F shape needs
-the grant, and `case_migrator` and `MigrationCallbackWitnessIT` now issue it.
+A deployment that migrates the core as the superuser
+(`QUARKUS_FLYWAY_USERNAME`) is unaffected. The stage-F shape needs the grant,
+and `case_migrator` and `MigrationCallbackWitnessIT` issue it.
 
-`red-tenant` took three attempts, and the two failures are the finding. The
+`red-tenant` needs care: the
 tenant boundary is carried by THREE things — the view's own clause, V3's
 `scope_tenant_isolation` policy under FORCE ROW LEVEL SECURITY, and the
 membership join itself — and a removal that leaves any of the other two standing
@@ -135,14 +141,12 @@ actually for.
 V24 grants EXECUTE on the lookup to four roles. Three it names literally; the
 fourth — the core's own runtime role — it read out of the catalogue, as the
 owner of `platform.scope`, because the chain never created that role and its
-name differed by installation. Measured against the real chain (2026-09-22,
-and once before that against the chain as released): on a database migrated by a superuser that
-owns the inventory, `has_function_privilege('kumbuka', …)` answers `f` and the
+name differed by installation. On a database migrated by a superuser that owns
+the inventory, `has_function_privilege('kumbuka', …)` then answers `f` and the
 core is refused its own contract.
 
-The operator's decision of 2026-09-21 removes the indirection rather than
-patching it: the core's runtime role is called `kumbuka` in every installation.
-V25 creates it where it is absent — `LOGIN`, explicitly `NOSUPERUSER
+V25 removes the indirection: the core's runtime role is called `kumbuka` in
+every installation. V25 creates it where it is absent — `LOGIN`, explicitly `NOSUPERUSER
 NOBYPASSRLS`, placeholder password — leaves it untouched where it is present,
 and grants it USAGE on `platform` and EXECUTE on the lookup BY NAME. V24 is
 unchanged, its own grant included: an applied migration is never edited.
@@ -151,10 +155,11 @@ unchanged, its own grant included: an applied migration is never edited.
 `owner_sweep()` — the helper issues those same two grants, so a case running
 after it would be green whether or not V25 existed.
 
-## Findings this directory records and does not repair
+## Known properties of V23, V24 and the deployment path
 
-All three are properties of V23, V24 and the deployment path, and this sprint's
-Grenze rules out changing any of them.
+All three are properties of applied migrations and of the deployment path; an
+applied migration is never edited, so they are recorded here rather than
+changed.
 
 1. **A fresh installation's USAGE grant lands on the migrator.** V23 grants
    USAGE on `platform` to whoever owns `platform.scope` AT MIGRATION TIME. On a
@@ -178,7 +183,7 @@ Grenze rules out changing any of them.
    WARNING:  no privileges were granted for "tenant_id_by_alias"
    ```
 
-   Measured 2026-09-22 on the chain at V24 under a CREATEROLE non-superuser: the
+   Measured on the chain at V24 under a CREATEROLE non-superuser: the
    access list reads `{=X/resolver,resolver=X/resolver}` — the owner's entry and
    PUBLIC's default, and not one of the four grantees V24 names. Every role
    holding USAGE on `platform` can call the lookup, and none of them holds a
@@ -191,7 +196,7 @@ Grenze rules out changing any of them.
    grant.** Its owner holds SELECT on `platform.team` and no USAGE on the
    schema, so the name resolves to nothing and every tenant-scoped request
    answers 401 — a failed lookup is indistinguishable from an unknown tenant by
-   design. `14-platform-search-path.sql` in ops-console's bootstrap is the
-   repair, and it is a bootstrap step rather than a migration, so whether a
-   given cluster has it is a deployment question. `measure.sh` shows both
+   design. The repair is a bootstrap step of the deployment
+   (`14-platform-search-path.sql` in a multi-tenant deployment's bootstrap),
+   not a migration, so whether a given cluster has it is a deployment question. `measure.sh` shows both
    states.

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import io.agroal.api.AgroalDataSource;
@@ -60,7 +66,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <h3>Why this probe pins its own tenant</h3>
  *
- * <p>The endpoints refuse any tenant but the resolver's, and in this edition
+ * <p>The endpoints refuse any tenant but the resolver's, and in this build
  * the resolver answers with {@code kumbuka.tenant-id}. A valid call is
  * therefore only possible against the configured tenant, and driving one
  * against the V1 singleton would empty the database every other integration

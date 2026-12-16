@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ---------------------------------------------------------------------------
 # Shared helpers for the kumbuka deploy scripts. Sourced, not executed.
 # AGPL-3.0.
@@ -57,7 +63,7 @@ postgres_running() {
 
 # dump_db DBNAME OUTFILE — custom-format (-Fc) archive, pg_restore --list-able.
 # Dumps as the Postgres SUPERUSER: the kumbuka schema uses FORCE ROW LEVEL
-# SECURITY (ADR-0003/0011), so a dump as the table-owning app user is blocked by
+# SECURITY (tenant isolation), so a dump as the table-owning app user is blocked by
 # the RLS policy. Superusers bypass RLS, so this captures every row.
 dump_db() {
   local db="$1" out="$2"

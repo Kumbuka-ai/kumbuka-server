@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.config;
 
 import io.smallrye.config.ConfigMapping;
@@ -11,9 +17,8 @@ import java.util.UUID;
  * Typed configuration for the kumbuka app. Backed by `kumbuka.*` keys in
  * application.properties (which are in turn fed from environment variables).
  *
- * Note: the write-scope policy + create-scopes policy used to live here in
- * Phase 0–3. They moved to the {@code team_settings} table in Phase 5; the
- * admin UI manages them at runtime (ADR pending). Only
+ * Note: the write-scope policy and the create-scopes policy live in the
+ * {@code team_settings} table, and the admin UI manages them at runtime. Only
  * deployment-time wiring stays in this interface.
  */
 @ConfigMapping(prefix = "kumbuka")
@@ -25,10 +30,10 @@ public interface MemoryConfig {
 
     /**
      * Template for the public connector endpoint URL shown to the team, and —
-     * by its presence alone — the signal that this deployment is the hosted
-     * platform rather than a CE install.
+     * by its presence alone — the signal that this deployment is a hosted
+     * multi-tenant platform rather than a self-hosted single-tenant install.
      *
-     * <p>Empty (the CE default) now means the console shows no endpoint: the
+     * <p>Empty (the self-hosted default) now means the console shows no endpoint: the
      * core stopped serving a connector surface when the memory engine left it,
      * so there is no address it can derive from its own base URL that would
      * answer. The hosted image sets this to the generic platform endpoint.
@@ -50,23 +55,30 @@ public interface MemoryConfig {
      * Used as the {@code redirect_uri} on the invite / password-setup email
      * action so Keycloak returns the user to the console after they set their
      * password (otherwise the flow ends on Keycloak's generic "account updated"
-     * page). Empty in the CE single-tenant default → the email omits the
+     * page). Empty in the self-hosted single-tenant default → the email omits the
      * redirect and Keycloak shows its own confirmation page. The value must be
      * a registered redirect URI of the {@code kumbuka-admin} client.
      */
     @WithName("console-base-url")
     Optional<String> consoleBaseUrl();
 
-    /** Singleton-tenant id for this edition. See ADR-0005. */
+    /**
+     * Singleton-tenant id of this install. Every tenant-scoped table carries a
+     * {@code tenant_id} from the first migration on, so a single-tenant install
+     * and a multi-tenant one share one schema.
+     */
     @WithName("tenant-id")
     UUID tenantId();
 
-    /** Keycloak realm name. Single-realm in this edition. */
+    /** Keycloak realm name. A single realm serves the install. */
     @WithName("realm")
     @WithDefault("kumbuka")
     String realm();
 
-    /** OAuth client_id of the MCP connector. See ADR-0006. */
+    /**
+     * OAuth client_id of the MCP connector: a confidential client that uses
+     * PKCE (S256) and a client secret.
+     */
     @WithName("connector-client-id")
     @WithDefault("kumbuka-connector")
     String connectorClientId();

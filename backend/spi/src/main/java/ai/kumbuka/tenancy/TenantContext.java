@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import java.util.UUID;
@@ -13,8 +19,8 @@ import java.util.UUID;
  * prevents a split brain where {@code bind(B)} would steer Hibernate to
  * tenant B but the Postgres GUC would still resolve to the default.
  *
- * <p>This interface is not part of the frozen SPI. The commercial
- * edition may ship its own implementation; its shape may evolve with
+ * <p>This interface is not part of the frozen SPI. A downstream
+ * composition build may ship its own implementation; its shape may evolve with
  * semantic-version discipline because no third-party code consumes it.
  *
  * <h2>Typical usage</h2>

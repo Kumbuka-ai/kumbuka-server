@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.domain.Scope;
@@ -18,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Real-behaviour tests for {@link MemberErasureService} against the
  * DevServices Postgres container. The service runs the one JPQL UPDATE the
- * core still owns out of ADR-0015; this test seeds a scenario, triggers it,
+ * core still owns out of the member-erasure policy; this test seeds a scenario, triggers it,
  * and verifies what survives.
  *
  * Invariants the test enforces:
@@ -142,7 +148,7 @@ class MemberErasureServiceTest {
     }
 
     /**
-     * The content half of ADR-0015 — deleting private entries and tombstoning
+     * The content half of the member-erasure policy — deleting private entries and tombstoning
      * shared authorship — left the core with the memory engine. The result
      * shape must say so by omission: a {@code privatePurged} field reporting
      * {@code 0} would assert that the member had nothing to erase, which this

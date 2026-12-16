@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.tenancy.TenantBound;
@@ -16,8 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Internal server-to-server endpoint for dropping every OSS-side row of a
- * fully-purged tenant. Called by the ops-console's 30-day purge cron after
+ * Internal server-to-server endpoint for dropping every row this service holds for a
+ * fully-purged tenant. Called by the provider's 30-day purge job after
  * each member has been erased and the tenant connector dropped.
  *
  * <p><strong>It refuses every call while the erasure path across the service

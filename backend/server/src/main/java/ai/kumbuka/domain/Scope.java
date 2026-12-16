@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.domain;
 
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
@@ -23,13 +29,16 @@ public class Scope extends PanacheEntityBase {
     @GeneratedValue(strategy = GenerationType.UUID)
     public UUID id;
 
-    /** Tenant axis — auto-populated by Hibernate (ADR-0011). */
+    /** Tenant axis — auto-populated by Hibernate's discriminator multi-tenancy. */
     @Convert(converter = StringUuidConverter.class)
     @TenantId
     @Column(name = "tenant_id", nullable = false)
     public String tenantId;
 
-    /** Immutable URL identity (kebab-case). See ADR-0007. */
+    /**
+     * Immutable URL identity (kebab-case). The surrogate {@code id} is the
+     * key other rows refer to; the slug is what addresses the scope outside.
+     */
     @Column(nullable = false)
     public String slug;
 
@@ -52,7 +61,7 @@ public class Scope extends PanacheEntityBase {
 
     /**
      * read-only / frozen scope. Reserved in V16,
-     * NOT enforced in CE Step 1 (enforcement logic + UI follow). Defaults false.
+     * Defaults false.
      */
     @Column(nullable = false)
     public Boolean locked = Boolean.FALSE;

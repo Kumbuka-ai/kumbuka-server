@@ -156,7 +156,8 @@ public class AdminScopesResource {
     }
 
     /** Reject /api/scopes/private addressing up-front — admin code paths
-     *  have no business reaching the private scope (ADR-0003). */
+     *  have no business reaching the private scope: private content is
+     *  reachable only by its owner, never through an admin path. */
     private void requireSharedSlug(String slug) {
         Scope s = scopes.requireBySlug(slug);
         if (s.kind == ScopeKind.PRIVATE) {

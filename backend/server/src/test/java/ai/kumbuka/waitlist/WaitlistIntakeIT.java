@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.waitlist;
 
 import io.agroal.api.AgroalDataSource;
@@ -29,9 +35,8 @@ import static org.hamcrest.Matchers.notNullValue;
  * <h3>Cross-schema test fixture</h3>
  *
  * kumbuka-server's Flyway only manages the {@code public} schema, so
- * {@code ops.waitlist_entry} does NOT exist in the test DB. The ops-console
- * Flyway (V4__waitlist_intake.sql + V7__waitlist_utm_attribution.sql) is the
- * SOURCE OF TRUTH for this table; the DDL below is a TEST-ONLY MIRROR of it,
+ * {@code ops.waitlist_entry} does NOT exist in the test DB. The operations
+ * backend's migrations are the SOURCE OF TRUTH for this table; the DDL below is a TEST-ONLY MIRROR of it,
  * created in {@link #createOpsFixture()} so the intake endpoint has a target to
  * INSERT into. Keep it in sync with V4/V7 if those change (shape only —
  * id/status/timestamp defaults + the partial unique index on lower(email) WHERE
@@ -42,9 +47,9 @@ import static org.hamcrest.Matchers.notNullValue;
  * This IT runs against DevServices as the DB OWNER, so it exercises the intake
  * LOGIC (sanitizing, truncation, null-handling, snake_case persistence) but NOT
  * the narrow app-role grant. That the shipped TABLE-LEVEL INSERT grant
- * (ops-console deploy/bootstrap/09-waitlist-grants.sql) actually covers the new
- * V7 columns is proven against real Postgres — under a role carrying only that
- * grant — in ops-console's {@code WaitlistUtmMigrationIT}.
+ * (from the deployment's bootstrap) actually covers the UTM columns is proven
+ * against real Postgres — under a role carrying only that grant — by the
+ * operations backend's own integration test.
  */
 @QuarkusTest
 @Tag("integration")
@@ -54,9 +59,9 @@ class WaitlistIntakeIT {
     @Inject AgroalDataSource dataSource;
 
     /**
-     * Create the {@code ops} schema + a mirror of ops-console V4's
-     * {@code waitlist_entry} table. The real table is owned by the ops-console
-     * Flyway in production; this is a standalone test fixture so kumbuka-server's
+     * Create the {@code ops} schema + a mirror of the
+     * {@code waitlist_entry} table. The real table is owned by the operations
+     * backend's migrations in production; this is a standalone test fixture so kumbuka-server's
      * intake endpoint can be exercised in isolation.
      */
     @BeforeAll
@@ -64,8 +69,8 @@ class WaitlistIntakeIT {
         try (Connection c = dataSource.getConnection();
              Statement s = c.createStatement()) {
             s.execute("CREATE SCHEMA IF NOT EXISTS ops");
-            // --- BEGIN test mirror of ops-console V4__waitlist_intake.sql
-            //     + V7__waitlist_utm_attribution.sql (the five nullable UTM
+            // --- BEGIN test mirror of the operations backend's waitlist table
+            //     and its UTM attribution columns (the five nullable UTM
             //     columns the intake now persists) + the nullable language
             //     column added later. Keep in sync with those. ---
             s.execute(

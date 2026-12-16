@@ -41,7 +41,7 @@ class AdminConnectorResourceTest {
                 .body("clientId", equalTo("kumbuka-connector"))
                 .body("clientSecretMasked", endsWith("cret"))
                 .body("idpName", equalTo("Keycloak"))
-                // The endpoint is not. With no template configured (the CE
+                // The endpoint is not. With no template configured (the self-hosted
                 // default of this test profile) the card names none, rather than
                 // a path this service stopped serving.
                 .body("endpoint", nullValue())
@@ -99,7 +99,7 @@ class AdminConnectorResourceTest {
     @Test
     void isSaas_trueOnlyWhenTemplateSet() {
         // The generic template (no <alias> placeholder) still
-        // marks a SaaS deployment.
+        // marks a hosted deployment.
         assertThat(AdminConnectorResource.isSaas("https://mcp.kumbuka.ai/mcp")).isTrue();
         assertThat(AdminConnectorResource.isSaas("")).isFalse();
         assertThat(AdminConnectorResource.isSaas("   ")).isFalse();
@@ -108,7 +108,7 @@ class AdminConnectorResourceTest {
 
     @Test
     void resolveClientId_alwaysUsesBaseClientId() {
-        // one generic connector client for CE and SaaS alike —
+        // one generic connector client for self-hosted and hosted alike —
         // there is no per-tenant <alias> suffix any more.
         assertThat(AdminConnectorResource.resolveClientId("kumbuka-connector"))
             .isEqualTo("kumbuka-connector");

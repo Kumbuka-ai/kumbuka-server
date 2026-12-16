@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
 # read-contract-probe.sh — witnesses V24 against a throwaway Postgres, with a
 # RED counter-probe for every claim it makes.
@@ -531,8 +537,8 @@ case_migrator() {
   # which covers the one role the core connects as and nothing else.
   #
   # The ownership state itself stays what it is, and is measured rather than
-  # repaired: an owner sweep is the deployment's act, and this sprint's Grenze
-  # rules out touching V23 and ops-console.
+  # repaired: an owner sweep is the deployment's act, and V23 is an applied
+  # migration that is never edited.
   say "the fresh-install ownership state, which V25 no longer depends on"
   local who
   who="$(docker exec -i "$CT" psql -U stage_f_migrator -d kumbuka_stagef -qtAc \
@@ -561,7 +567,7 @@ case_migrator() {
   #
   # Until 2026-09-22 this case asserted exactly that has_function_privilege was
   # true and read it as "V24's grant landed on the migrator". It did not; PUBLIC
-  # did. Reported as a finding against V24, which this sprint may not edit.
+  # did. A property of V24, which as an applied migration is never edited.
   say "V24's grants on the lookup, issued by a migrator that no longer owns it"
   is "V24's EXECUTE grant landed on NO named role — not even on the inventory's owner" \
      "$(execute_acl_in kumbuka_stagef stage_f_migrator stage_f_migrator)" "f"
@@ -856,7 +862,7 @@ case_coregrant() {
                JOIN pg_namespace n ON n.oid=c.relnamespace
               WHERE n.nspname='platform' AND c.relname='scope'")" "postgres"
 
-  # The expectation here is this sprint's sentence — `kumbuka` holds EXECUTE —
+  # The expectation here is V25's sentence — `kumbuka` holds EXECUTE —
   # and NOT "whoever owns platform.scope holds EXECUTE", which is the catalogue
   # indirection V25 exists to remove. Read out of the ACL rather than out of
   # has_function_privilege: that function answers true for any role while

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import io.agroal.api.AgroalDataSource;
@@ -17,10 +23,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Witnesses the tenancy-directory (V21 migration) acceptance criteria 1-6 and
- * red probes 1-3 of SATELLITE_143.1, per SATELLITE_143.2. Criterion 7 (the view
- * owner after the deploy-path sweep) lives in ops-console's cold-start replay,
- * not here.
+ * Witnesses the tenancy directory (V21 migration): the acceptance criteria
+ * below and their red probes. The view owner after the deploy-path
+ * owner-normalisation sweep is a deployment property and is witnessed by the
+ * deployment's cold-start replay, not here.
  *
  * <p>Since V23 the base tables live in the schema {@code platform}, not in
  * {@code public}. The statements that name a schema explicitly say
@@ -37,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@link CrossTenantIsolationIT} uses. Everything is rolled back, so the shared
  * DevServices database is left untouched for other tests. With that shape,
  * criteria 2 and 3 exercise RLS THROUGH the view under {@code FORCE ROW LEVEL
- * SECURITY} — the measurement SATELLITE_143.1 could not take (measurement 3).
+ * SECURITY} — a measurement a superuser connection cannot take.
  */
 @QuarkusTest
 @Tag("integration")

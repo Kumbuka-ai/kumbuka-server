@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.config;
 
 import io.quarkus.runtime.StartupEvent;
@@ -29,8 +35,8 @@ import java.util.List;
  *
  * <p>This guard makes a future regression structural rather than silent: if a
  * tenant is enabled, startup aborts unless its pin is effective. It ships in
- * kumbuka-server and therefore protects both the OSS standalone and the SaaS
- * runtime (which augments these beans).
+ * kumbuka-server and therefore protects both the standalone install and any
+ * downstream composition build (which augments these beans).
  *
  * <p>Scope note: this catches the known mis-path and "claim not effective"; it
  * does not enumerate every conceivable unrecognized {@code oidc.<tenant>.*}
@@ -83,7 +89,7 @@ public class OidcPrincipalClaimGuard {
         if (!EXPECTED.equals(actual)) {
             throw new IllegalStateException(
                 "principal-claim invariant violated: '" + correctKey + "' must be '" + EXPECTED + "' "
-                + "(authorship = Keycloak sub per ADR-0008), but was '" + actual + "'. Without it the '"
+                + "(authorship is the Keycloak sub, derived by the server), but was '" + actual + "'. Without it the '"
                 + tenant + "' tenant stamps preferred_username (email) as the acting subject.");
         }
     }

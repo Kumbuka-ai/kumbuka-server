@@ -35,7 +35,7 @@ public class Tag extends PanacheEntityBase {
     @GeneratedValue(strategy = GenerationType.UUID)
     public UUID id;
 
-    /** Tenant axis — auto-populated by Hibernate (ADR-0011). */
+    /** Tenant axis — auto-populated by Hibernate's discriminator multi-tenancy. */
     @Convert(converter = StringUuidConverter.class)
     @TenantId
     @Column(name = "tenant_id", nullable = false)

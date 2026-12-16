@@ -1,3 +1,9 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ---------------------------------------------------------------------------
 # docker-compose.prod.yml — kumbuka production topology.
 #
@@ -62,8 +68,8 @@ services:
       retries: 10
 
   kumbuka-keycloak:
-    # Theme + both realms baked into the image, rendered at boot from
-    # github.com/kumbuka-ai/kumbuka-keycloak. Versioned via KEYCLOAK_VERSION.
+    # Theme + both realms baked into the image (built in its own repository)
+    # and rendered at boot. Versioned via KEYCLOAK_VERSION.
     image: ghcr.io/kumbuka-ai/kumbuka-keycloak:${KEYCLOAK_VERSION}
     restart: unless-stopped
     environment:
@@ -122,7 +128,6 @@ services:
       KUMBUKA_ADMIN_CLIENT_SECRET: ${KUMBUKA_ADMIN_CLIENT_SECRET}
       KUMBUKA_BACKEND_CLIENT_ID: ${KUMBUKA_BACKEND_CLIENT_ID}
       KUMBUKA_BACKEND_CLIENT_SECRET: ${KUMBUKA_BACKEND_CLIENT_SECRET}
-      BACKEND_SESSION_SECRET: ${BACKEND_SESSION_SECRET}
     networks:
       - kumbuka-internal
       - caddy-external

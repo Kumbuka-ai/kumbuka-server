@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.keycloak;
 
 import ai.kumbuka.keycloak.KeycloakAdminService.KeycloakUser;
@@ -35,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The {@link KeycloakAdminService} MUST route every user operation through the
- * {@link TenantUserScope} seam — that is what lets the SaaS edition scope the
+ * {@link TenantUserScope} seam — that is what lets a multi-tenant build scope the
  * shared Keycloak realm to one tenant. These tests CDI-mock the seam and assert
  * the service consults it (rather than touching {@code realm().users()} raw),
  * which is the security-critical contract behind the cross-tenant fix.

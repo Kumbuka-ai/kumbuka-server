@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import jakarta.annotation.PostConstruct;
@@ -14,7 +20,8 @@ import java.util.Set;
 
 /**
  * Wires the Postgres session GUC {@code app.tenant_id} per JTA
- * transaction. Layer 2 of the two-layer tenant enforcement (ADR-0011).
+ * transaction. Layer 2 of the two-layer tenant enforcement (layer 1 is the
+ * Hibernate tenant discriminator, layer 2 Postgres row-level security).
  *
  * <p>The RLS policies in V3 read {@code current_setting('app.tenant_id',
  * true)}. Without this binding, every query would fail closed because

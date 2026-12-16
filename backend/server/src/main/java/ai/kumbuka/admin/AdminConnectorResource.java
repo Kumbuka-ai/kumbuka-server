@@ -23,7 +23,7 @@ import jakarta.ws.rs.core.MediaType;
 /**
  * Connector card backend.
  *
- * <p><strong>CE</strong>: a single confidential connector client
+ * <p><strong>Self-hosted</strong> (no URL template): a single confidential connector client
  * ({@code kumbuka-connector}) with a rotatable secret — the resource surfaces
  * the client_id + masked secret and lets a caller holding
  * {@code platform.tenant.configure} rotate it; reading the card needs
@@ -36,17 +36,17 @@ import jakarta.ws.rs.core.MediaType;
  * could reach here. The fallback is therefore {@code null} rather than an
  * address that answers 404 — see {@link #resolveMcpUrl}, which no longer even
  * receives this service's base URL, so there is nothing left to derive one
- * from. Which address a CE
+ * from. Which address a self-hosted
  * install should show instead is a composition question (which participant
  * serves the connector, and under which host), and inventing a config key for
  * it here would answer it by accident.
  *
- * <p><strong>SaaS</strong>: the connector is the same single generic
+ * <p><strong>Hosted</strong> (URL template set): the connector is the same single generic
  * {@code kumbuka-connector} client (confidential + PKCE), shared across every
  * tenant — a later revision retired the per-tenant {@code kumbuka-connector-<alias>}
  * client. Its secret is <em>provider-managed</em>: rendered into the realm
  * config by the platform and never held by a team, so the card neither exposes
- * nor rotates it. SaaS is detected by the presence of the MCP URL template
+ * nor rotates it. A hosted deployment is detected by the presence of the MCP URL template
  * (same signal {@link #resolveMcpUrl} uses).
  */
 @TenantBound
@@ -74,20 +74,20 @@ public class AdminConnectorResource {
         permission = ScopelessPermission.class)
     public ConnectorView get() {
         String template = config.mcpPublicUrlTemplate().orElse("");
-        // Null on CE: this service no longer serves a connector endpoint and
+        // Null when self-hosted: this service no longer serves a connector endpoint and
         // will not name one it cannot answer on.
         String mcpUrl = resolveMcpUrl(template);
         String clientId = resolveClientId(config.connectorClientId());
-        // SaaS: the connector secret is provider-managed (rendered into the
-        // realm config), so it is never exposed from the team console. CE keeps
-        // a rotatable masked secret on the card.
+        // Hosted (template set): the connector secret is provider-managed
+        // (rendered into the realm config), so it is never exposed from the
+        // team console. Self-hosted keeps a rotatable masked secret on the card.
         String secretMasked = isSaas(template)
             ? null
             : keycloak.getConnectorSecretMasked(config.connectorClientId());
         return new ConnectorView(mcpUrl, clientId, secretMasked, "Keycloak", mcpUrl);
     }
 
-    /** True when the deployment is SaaS (the MCP URL template is set). */
+    /** True when the deployment is hosted multi-tenant (the MCP URL template is set). */
     static boolean isSaas(String template) {
         return template != null && !template.isBlank();
     }
@@ -95,8 +95,8 @@ public class AdminConnectorResource {
     /**
      * The connector's Keycloak client_id: always the configured base client
      * ({@code kumbuka-connector}). A later revision retired the per-tenant
-     * {@code kumbuka-connector-<alias>} client, so CE and SaaS now address the
-     * one generic client. Package-private + static so it unit-tests without
+     * {@code kumbuka-connector-<alias>} client, so self-hosted and hosted
+     * deployments now address the one generic client. Package-private + static so it unit-tests without
      * CDI/DB.
      */
     static String resolveClientId(String baseClientId) {
@@ -104,12 +104,12 @@ public class AdminConnectorResource {
     }
 
     /**
-     * The public connector URL the console displays. SaaS (template set): the
+     * The public connector URL the console displays. Hosted (template set): the
      * configured template verbatim — the single generic endpoint the platform
      * serves, with no per-tenant {@code <alias>} placeholder (tenant resolution
-     * is token-derived). CE (empty template): {@code null}.
+     * is token-derived). Self-hosted (empty template): {@code null}.
      *
-     * <p>The CE branch returned the public base URL plus the tool path while
+     * <p>The self-hosted branch returned the public base URL plus the tool path while
      * the core served that path. Since it does not, the honest answer is no
      * answer: a string built from this service's own base URL would name a
      * route that 404s, and a team copying it into a client would get a failure
@@ -133,7 +133,7 @@ public class AdminConnectorResource {
     @PermissionsAllowed(value = PlatformPermission.TENANT_CONFIGURE + PlatformPermission.AT_TENANT,
         permission = ScopelessPermission.class)
     public RotateResult rotate() {
-        // SaaS: the connector secret is provider-managed, so there is nothing
+        // Hosted: the connector secret is provider-managed, so there is nothing
         // for a team to rotate from the console.
         if (isSaas(config.mcpPublicUrlTemplate().orElse(""))) {
             throw new jakarta.ws.rs.WebApplicationException(

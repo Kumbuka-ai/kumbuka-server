@@ -13,7 +13,7 @@ import java.util.UUID;
  * One element of the scope set a call may address: the scope's technical
  * identity and its slug, both mandatory. A facade addresses a scope by its
  * slug, so the check compares slugs; the identity travels along so that an
- * edition never has to resolve one from the other.
+ * implementation never has to resolve one from the other.
  *
  * @param id   the scope's technical identity
  * @param slug the scope's slug, never blank

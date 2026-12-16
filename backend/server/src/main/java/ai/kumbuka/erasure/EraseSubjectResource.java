@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.tenancy.TenantBound;
@@ -16,8 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Internal server-to-server endpoint for the OSS side of the member-erasure
- * orchestration (ADR-0015). Called by the kumbuka-ai provider's
+ * Internal server-to-server endpoint for this service's side of the
+ * member-erasure orchestration. Called by the provider's
  * {@code OssBackendErasureClient}, never by humans, never by the MCP or admin
  * pipelines.
  *
@@ -40,7 +46,7 @@ import java.util.UUID;
  *
  * <h3>Tenant scoping</h3>
  *
- * <p>The body declares the tenant being operated on. In the OSS edition
+ * <p>The body declares the tenant being operated on. In a single-tenant install
  * the {@link TenantResolver} returns the singleton tenant; we
  * <strong>validate the body's {@code tenantId} matches</strong>, so a
  * misrouted provider call against an unrelated deployment is refused with
@@ -50,8 +56,8 @@ import java.util.UUID;
  *
  * <h3>Audit</h3>
  *
- * <p>The provider holds the audit trail (ADR-0015 §C: the provider writes
- * the {@code member.erase} row). The OSS side never returns content or
+ * <p>The provider holds the audit trail (the provider writes the
+ * {@code member.erase} row). This service never returns content or
  * subjects; while it refuses, it returns no counts either, and the provider
  * records nothing because nothing happened.
  *

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import java.util.UUID;
@@ -5,12 +11,12 @@ import java.util.UUID;
 /**
  * Resolves the data tenant for the current request scope.
  *
- * <p>This is the <strong>frozen SPI</strong> the commercial multi-tenant
- * edition of kumbuka depends on. The OSS edition ships
+ * <p>This is the <strong>frozen SPI</strong> a multi-tenant downstream
+ * composition build of kumbuka depends on. This repository ships
  * {@link DefaultSingleTenantResolver}, which always returns the configured
- * singleton tenant. The commercial edition replaces this bean by
+ * singleton tenant. A downstream build replaces this bean by
  * registering its own {@code @ApplicationScoped TenantResolver} — Quarkus
- * picks the non-default bean automatically (see ADR-0011).
+ * picks the non-default bean automatically.
  *
  * <h2>Contract</h2>
  * <ul>

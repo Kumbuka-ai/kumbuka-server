@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.boundary;
 
 import ai.kumbuka.testsupport.RepositoryRoot;
@@ -55,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
  *   <li>{@code Caddyfile}, {@code docker-compose.yml},
  *       {@code docker-compose.prod.yml}, {@code .env.example},
  *       {@code .env.prod.example}, {@code justfile},
- *       {@code sonar-project.properties}, {@code server.json} — the root.</li>
+ *       {@code sonar-project.properties} — the root.</li>
  * </ul>
  *
  * <h2>What is deliberately not searched, and why</h2>
@@ -69,17 +75,17 @@ import static org.assertj.core.api.Assertions.assertThatCode;
  *
  * <p><b>Markdown is not searched at all</b>, because a Markdown file is prose
  * end to end and has no comment syntax to strip. This is what keeps
- * {@code README.md}, {@code ops/README.md}, the {@code README.md} files under
- * {@code deploy/} and the whole of {@code docs/} out of the space: they
+ * {@code README.md}, {@code ops/README.md} and the {@code README.md} files
+ * under {@code deploy/} out of the space: they
  * describe the product, including the MCP surface the product still has —
  * served by another service. Reddening there would forbid writing down what
  * happened.
  *
- * <p><b>Three paths inside the space are exempt by name</b>, each with its
- * reason recorded beside it in {@link #EXCLUDED}: the migration chain, the
- * operational Caddy block, and {@code server.json}. The latter two are listed
- * in the search space rather than quietly left out of it, so a reader meets the
- * exemption and its reason instead of a gap.
+ * <p><b>Two paths inside the space are exempt by name</b>, each with its
+ * reason recorded beside it in {@link #EXCLUDED}: the migration chain and the
+ * operational Caddy block. The latter is listed in the search space rather than
+ * quietly left out of it, so a reader meets the exemption and its reason
+ * instead of a gap.
  *
  * <p><b>Test sources are not searched.</b> They do not ship, and they must be
  * free to name what they assert about — {@code AdminConnectorResourceTest} pins
@@ -117,8 +123,7 @@ class MemoryEngineIsOutOfTheCoreTest {
         ".env.example",
         ".env.prod.example",
         "justfile",
-        "sonar-project.properties",
-        "server.json");
+        "sonar-project.properties");
 
     /**
      * Paths inside {@link #SEARCHED} that are exempt, each with the reason it
@@ -139,10 +144,6 @@ class MemoryEngineIsOutOfTheCoreTest {
             + "standing on purpose: at the edge that route names the memory service's "
             + "surface, not a surface of this core. Where it points is a deployment "
             + "decision, taken where the topology is decided.");
-        m.put("server.json",
-            "The MCP registry manifest of the product. It names the connector URL an AI "
-            + "client dials — again the memory service's surface — and the cut left it "
-            + "standing for the same reason as the Caddy block.");
         return m;
     }
 
@@ -192,7 +193,7 @@ class MemoryEngineIsOutOfTheCoreTest {
         List<String> hits = scan();
 
         assertThat(hits)
-            .as("The memory engine left this service in sprint 188.8 and must stay out. "
+            .as("The memory engine left this service and must stay out. "
               + "Each line below is a live reference in shipped code — not in a comment, "
               + "not in a migration. If one of these is deliberate, it is a decision to "
               + "take in the open: say why here, do not widen the pattern quietly.")
@@ -301,8 +302,8 @@ class MemoryEngineIsOutOfTheCoreTest {
     /**
      * Whether a file inside the search space is read. Exemptions are matched on
      * the whole relative path, not by substring, so an entry naming
-     * {@code server.json} cannot silently exempt some other {@code server.json}
-     * deeper in the tree.
+     * {@code ops/caddy/kumbuka.caddy} cannot silently exempt some other file of
+     * that name deeper in the tree.
      */
     private static boolean isSearchable(String rel) {
         for (String exempt : EXCLUDED.keySet()) {

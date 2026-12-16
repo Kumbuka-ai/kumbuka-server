@@ -53,7 +53,7 @@
                                         <exclude>*:*:*:*:system</exclude>
                                     </excludes>
                                     <searchTransitive>true</searchTransitive>
-                                    <message>kumbuka-security-contract carries no dependency outside the test scope: every edition implements it and every service embeds it.</message>
+                                    <message>kumbuka-security-contract carries no dependency outside the test scope: every build implements it and every service embeds it.</message>
                                 </bannedDependencies>
                             </rules>
                             <fail>true</fail>

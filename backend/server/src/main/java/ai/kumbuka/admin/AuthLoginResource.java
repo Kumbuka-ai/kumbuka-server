@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import io.quarkus.security.Authenticated;
@@ -9,7 +15,7 @@ import jakarta.ws.rs.core.Response;
 import java.net.URI;
 
 /**
- * Sign-in trigger for the BFF flow (ADR-0009).
+ * Sign-in trigger for the backend-for-frontend (BFF) flow of the console.
  *
  * The console's {@code /signin} page renders a top-level anchor whose href
  * is {@code /api/auth/login?return_to=<path>}. Hitting this resource is the

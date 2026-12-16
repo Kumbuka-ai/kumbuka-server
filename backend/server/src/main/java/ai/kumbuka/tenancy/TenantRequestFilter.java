@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import jakarta.annotation.Priority;
@@ -17,12 +23,13 @@ import java.util.UUID;
  *
  * <p>Every JAX-RS request flows through this filter — today that is the BFF
  * {@code /api/*} surface, which is all the core serves since the memory engine
- * took the bearer surface with it. In OSS the resolver always returns the
- * singleton tenant; the commercial edition supplies a request-aware resolver.
+ * took the bearer surface with it. In a single-tenant install the resolver
+ * always returns the singleton tenant; a downstream composition build can
+ * supply a request-aware resolver.
  *
  * <p>Runs at {@link Priorities#AUTHENTICATION} + 100 so authentication
  * filters establish the security identity first; the tenant is then
- * resolved against that identity if the commercial resolver wants it.
+ * resolved against that identity if a request-aware resolver wants it.
  *
  * <p>The Postgres GUC isn't set here — it sits inside the JTA
  * transaction, which opens later (per-`@Transactional` method).

@@ -154,7 +154,7 @@ it.
 
 | Object | Answers | Rules |
 |---|---|---|
-| `platform.scope_access` (view) | which scopes the calling subject may enter in the current tenant, and whether it may write there | `global` and `project`: every active member. `private`: its author where one is recorded; a private scope without a recorded author is visible to every active member. `can_write` is false on a locked scope, and on a shared scope for a muted member. Never a scope of another tenant: the tenant predicate sits in the view's own definition. |
+| `platform.scope_access` (view) | which scopes the calling subject may enter in the current tenant, and whether it may write there | `global` and `project`: every active member. `private`: its author where one is recorded; a private scope without a recorded author is visible to every active member. Each tenant has exactly one private scope (unique index `uq_scope_one_private`). It is a shared container whose author is never recorded, so it is visible to every active member. The privacy of what is stored in it sits on the entries: the memory service shows an entry of the private scope only to its owner (the entry's `owner_subject`, the subject that wrote it). `can_write` is false on a locked scope, and on a shared scope for a muted member. Never a scope of another tenant: the tenant predicate sits in the view's own definition. |
 | `platform.tag_access` (view) | the declared tag vocabulary of the scopes the subject may see | joined on `scope_access`, so a tag is visible exactly when its scope is |
 | `platform.tenant_id_by_alias(text)` (function) | the tenant id behind a tenant alias | executable by the server and the three services |
 
