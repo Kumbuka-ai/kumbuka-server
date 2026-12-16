@@ -23,10 +23,10 @@
     <name>kumbuka-security-contract</name>
     <description>
         The facts of a call, the elements of the scope set a call may address,
-        the reasons a call is refused, and the one interface through which an
-        edition supplies the facts. Pure Java 21, without any dependency
+        the reasons a call is refused, and the one interface through which a
+        build supplies the facts. Pure Java 21, without any dependency
         outside the test scope, and without a framework type in any signature,
-        so that every edition can implement it and every service can embed it.
+        so that every build can implement it and every service can embed it.
     </description>
 
     <!--
@@ -95,7 +95,7 @@
                                         <exclude>*:*:*:*:system</exclude>
                                     </excludes>
                                     <searchTransitive>true</searchTransitive>
-                                    <message>kumbuka-security-contract carries no dependency outside the test scope: every edition implements it and every service embeds it.</message>
+                                    <message>kumbuka-security-contract carries no dependency outside the test scope: every build implements it and every service embeds it.</message>
                                 </bannedDependencies>
                             </rules>
                             <fail>true</fail>

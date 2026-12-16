@@ -37,8 +37,7 @@ import static org.mockito.Mockito.when;
  * catalogue roles ({@code owner} and {@code administration} reach every
  * method, a content role such as {@code memory-reader} is refused with 403),
  * request shape, delegation to {@link KeycloakAdminService}. Real Keycloak
- * interaction is exercised in Phase 11 via Testcontainers; here we mock the
- * service. The role values {@code member} and {@code admin} in the bodies are
+ * interaction is not exercised here; we mock the service. The role values {@code member} and {@code admin} in the bodies are
  * the values written into the identity provider, not roles of the caller.
  */
 @QuarkusTest

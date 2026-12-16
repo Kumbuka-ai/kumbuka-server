@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import io.smallrye.config.ConfigMapping;
@@ -7,7 +13,7 @@ import io.smallrye.config.WithName;
 import java.util.Optional;
 
 /**
- * Configuration for the internal erase-subject endpoint (ADR-0015).
+ * Configuration for the internal erase-subject endpoint.
  *
  * <p>The endpoint is server-to-server only: the kumbuka-ai provider's
  * <code>OssBackendErasureClient</code> calls it during operator-driven member
@@ -23,8 +29,8 @@ import java.util.Optional;
  *       unconfigured deploy doesn't silently accept any caller.</li>
  *   <li>{@link #tombstoneSubject()} — the sentinel value written into
  *       {@code memory.owner_subject} (shared rows) and
- *       {@code scope.created_by} for the erased member. ADR-0015 calls
- *       this the "former member" tombstone; the default value carries
+ *       {@code scope.created_by} for the erased member — the "former
+ *       member" tombstone; the default value carries
  *       leading underscores so it's visibly non-human and won't collide
  *       with any real Keycloak {@code sub} (which are UUIDs).</li>
  * </ul>

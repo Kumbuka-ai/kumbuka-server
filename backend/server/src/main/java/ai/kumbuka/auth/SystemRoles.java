@@ -34,10 +34,10 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The community edition's mapping from the platform's system roles to this
+ * The default mapping from the platform's system roles to this
  * service's permissions: code, not configuration.
  *
- * <p>The community edition knows the fixed system roles and nothing else: no
+ * <p>This mapping knows the fixed system roles and nothing else: no
  * role of a tenant's own, no role per scope. A role it maps grants its
  * permissions tenant-wide. Every role this mapping does not name grants
  * nothing here -- among them the transitional realm roles {@code admin} and

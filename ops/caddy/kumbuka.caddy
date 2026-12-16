@@ -1,19 +1,23 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
 # kumbuka — host Caddy snippet (THREE-HOST topology).
 #
-# Adapted from the shipped two-vHost snippet (src/server/deploy/caddy/kumbuka.caddy)
-# to the operator's chosen split:
+# Adapted from the shipped two-vHost snippet (deploy/caddy/kumbuka.caddy)
+# to a three-host split:
 #
 #     console.kumbuka.ai  -> admin console UI  (+ /api/* via the backend BFF)
-#     mcp.kumbuka.ai      -> MCP endpoint + OAuth protected-resource metadata
+#     mcp.kumbuka.ai      -> the MCP tool path + /.well-known/*
 #     auth.kumbuka.ai     -> Keycloak
 #
-# Why three hosts instead of one: the backend builds the MCP resource id as
-# <public-base-url>/mcp (ProtectedResourceMetadataResource.java). With
-# KUMBUKA_DOMAIN=mcp.kumbuka.ai the protected-resource document advertised at
-# https://mcp.kumbuka.ai/.well-known/oauth-protected-resource correctly names
-# https://mcp.kumbuka.ai/mcp. The console's BFF (ADR-0009) sets a same-origin
-# session cookie, so /api/* must live on the console host.
+# The backend no longer serves the MCP tool path or the protected-resource
+# metadata; the KUMBUKA_DOMAIN block still routes both, and where that edge
+# points is the deployment's decision. The console's backend-for-frontend sets
+# a same-origin session cookie, so /api/* must live on the console host.
 #
 # Drop this file in the host Caddy's site-snippet dir and add to the main
 # Caddyfile:  import /etc/caddy/sites/*.caddy
@@ -35,7 +39,7 @@
     }
 
     # Admin BFF API (auth + admin endpoints) — backend. Same-origin so the
-    # HttpOnly session cookie is set on the console host (ADR-0002 / ADR-0009).
+    # HttpOnly session cookie is set on the console host.
     @api path /api /api/*
     handle @api {
         reverse_proxy kumbuka-backend:8080 {

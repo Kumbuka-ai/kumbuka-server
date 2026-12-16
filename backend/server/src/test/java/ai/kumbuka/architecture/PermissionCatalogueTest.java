@@ -21,14 +21,14 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The community edition's role mapping is the permission catalogue's table,
+ * The default role mapping is the permission catalogue's table,
  * and nothing beside it.
  *
  * <p>The expectation is {@link #CATALOGUE}, the rows of the platform's
  * permission catalogue that carry a permission of this service, written here
- * role by role from the catalogue and never read from the mapping: permission
- * catalogue, platform-specs commit {@value #CATALOGUE_COMMIT}, sections A.3.4
- * (the permissions of this service), A.4.2 and A.4.3 (the roles). Three
+ * role by role from the catalogue and never read from the mapping: the
+ * permission catalogue at commit {@value #CATALOGUE_COMMIT} of its
+ * specification, the permissions of this service and the system roles. Three
  * statements are held against it:
  *
  * <ol>
@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public class PermissionCatalogueTest {
 
-    /** The commit of platform-specs whose catalogue this table is taken from. */
+    /** The commit of the specification whose catalogue this table is taken from. */
     static final String CATALOGUE_COMMIT = "f73b33e9f462b9839517be030d4b3cddb57746e9";
 
     /** The permissions of this service that address the tag vocabulary (A.3.4). */
@@ -86,7 +86,7 @@ public class PermissionCatalogueTest {
     @Test
     void the_role_mapping_is_the_catalogue_s_table() {
         assertThat(offences(SystemRoles.mapped(), SystemRoles::permissionsOf))
-            .as("the community edition maps the system roles to the permissions of the "
+            .as("the default mapping maps the system roles to the permissions of the "
                 + "catalogue at %s and to nothing else. Change the catalogue first, then this "
                 + "table and the mapping together", CATALOGUE_COMMIT)
             .isEmpty();

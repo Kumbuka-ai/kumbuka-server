@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * The facts of one call, against which a service checks the permission every
  * method declares and the scope it addresses.
  *
- * <p>The fields are those an edition's resolver delivers for a call, with one
+ * <p>The fields are those a build's resolver delivers for a call, with one
  * deliberate difference: the resolver names at most one scope, while
  * {@link #scopes()} is the whole set of scopes the call may address.
  *

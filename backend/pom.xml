@@ -15,22 +15,22 @@
         Reactor parent for the kumbuka backend.
 
         Four artifacts ship from here:
-          - kumbuka-spi   — frozen interfaces consumed by the commercial
-                            (multi-tenant) edition (ADR-0011). Pure Java,
+          - kumbuka-spi   — frozen interfaces consumed by a multi-tenant
+                            downstream composition build. Pure Java,
                             no Quarkus, no JPA, no transitive runtime
                             surface. Published to GitHub Packages Maven.
-          - kumbuka-server — the OSS Quarkus application. Depends on
+          - kumbuka-server — the Quarkus application. Depends on
                             kumbuka-spi for the SPI shape; ships
                             DefaultSingleTenantResolver as the default
                             implementation. ALSO published as a Maven
                             library to GitHub Packages from v0.4.0 onward
-                            so the commercial SaaS runtime
-                            (ops-console/saas-runtime/) can consume it
+                            so a downstream composition build can
+                            consume it
                             and overlay its request-aware resolver bean
                             via Quarkus' @DefaultBean precedence.
           - kumbuka-security-contract — the facts of a call, the scope
                             set element, the refusal reasons and the one
-                            interface through which an edition supplies
+                            interface through which a build supplies
                             the facts. Pure Java, no dependency outside
                             the test scope (an enforcer rule in its POM
                             fails the build on one).

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.admin;
 
 import org.junit.jupiter.api.Test;
@@ -8,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Unit tests for {@link AdminConnectorResource#resolveMcpUrl(String)} —
  * the pure URL resolution, exercised without CDI or a database.
  *
- * <p>The CE case used to assert a URL built from this service's own base. It
+ * <p>The self-hosted case used to assert a URL built from this service's own base. It
  * asserts the absence of one now: the core stopped serving a connector surface
  * when the memory engine left, and a card naming an address that answers 404
  * sends a team off to debug their client for a fault that is ours.
@@ -39,7 +45,7 @@ class McpUrlResolutionTest {
 
     @Test
     void saas_returnsGenericTemplateVerbatim() {
-        // The SaaS template is the single generic endpoint with
+        // The hosted template is the single generic endpoint with
         // no <alias> placeholder — returned verbatim, no substitution.
         assertThat(AdminConnectorResource.resolveMcpUrl("https://mcp.kumbuka.ai/mcp"))
             .isEqualTo("https://mcp.kumbuka.ai/mcp");

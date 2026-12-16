@@ -199,7 +199,7 @@ public class SessionResource {
         if (req.settings() != null) {
             u.settings = UiSettings.merge(u.settings, req.settings());
         }
-        // Phase 8 will sync the display-name change back to Keycloak via the Admin REST client.
+        // The display-name change is not synced back to Keycloak.
         return me();
     }
 

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.keycloak;
 
 import ai.kumbuka.config.MemoryConfig;
@@ -24,8 +30,7 @@ import java.util.Optional;
 /**
  * Thin wrapper around the {@link Keycloak} admin REST client. Centralises
  * realm + authoritative-write semantics so the resource layer stays small
- * and so tests can stub the wrapper without touching Keycloak (real KC
- * integration testing lands in Phase 11).
+ * and so tests can stub the wrapper without touching Keycloak.
  */
 @ApplicationScoped
 public class KeycloakAdminService {
@@ -37,7 +42,7 @@ public class KeycloakAdminService {
 
     @Inject Keycloak keycloak;
     @Inject MemoryConfig config;
-    @Inject TenantUserScope userScope;   // OSS: pass-through. SaaS: scopes users to the caller's tenant.
+    @Inject TenantUserScope userScope;   // single-tenant: pass-through. multi-tenant: scopes users to the caller's tenant.
 
     // The console's OIDC client; used as the redirect client on the invite /
     // password-setup email action so Keycloak returns the user to the console.
@@ -51,7 +56,7 @@ public class KeycloakAdminService {
      * link). When a console base URL is configured, it is passed as the
      * {@code redirect_uri} (with {@code kumbuka-admin} as the client) so the
      * user lands back on the console after setting their password instead of
-     * Keycloak's generic "account updated" page. Otherwise (CE single-tenant,
+     * Keycloak's generic "account updated" page. Otherwise (self-hosted single-tenant,
      * no console URL) the plain email is sent and Keycloak shows its own page.
      */
     private void sendPasswordSetupEmail(UserResource user) {
@@ -79,7 +84,7 @@ public class KeycloakAdminService {
     ) {}
 
     public List<KeycloakUser> listUsers() {
-        // Tenant-scoped in SaaS — never list the whole shared realm (cross-tenant leak).
+        // Tenant-scoped when multi-tenant — never list the whole shared realm (cross-tenant leak).
         return userScope.listUsers(realm()).stream()
             .map(this::toView)
             .toList();
@@ -87,7 +92,7 @@ public class KeycloakAdminService {
 
     public KeycloakUser findById(String id) {
         UserRepresentation u = realm().users().get(id).toRepresentation();
-        userScope.assertVisible(realm(), u);   // SaaS: 404 if the user is not in the caller's Org
+        userScope.assertVisible(realm(), u);   // multi-tenant: 404 if the user is not in the caller's Org
         return toView(u);
     }
 
@@ -114,11 +119,11 @@ public class KeycloakAdminService {
             id = CreatedResponseUtil.getCreatedId(response);
         }
 
-        // Bind the new user to the caller's tenant. In SaaS this adds
+        // Bind the new user to the caller's tenant. Multi-tenant, this adds
         // KC-Organization membership, the source of the
         // organization claim — without it the invited member has no tenant
-        // binding and the SaaS resolver rejects the session as
-        // TOKEN_ORG_MISSING. In OSS it is a no-op. Membership needs the user
+        // binding and the multi-tenant resolver rejects the session as
+        // TOKEN_ORG_MISSING. Single-tenant, it is a no-op. Membership needs the user
         // id, so it runs after create; on failure undo the half-created user
         // rather than leave a tenant-less orphan.
         try {
@@ -160,7 +165,7 @@ public class KeycloakAdminService {
 
     public void updateRole(String id, String newRole) {
         UserResource user = realm().users().get(id);
-        userScope.assertVisible(realm(), user.toRepresentation());   // SaaS: never role-change another tenant's user
+        userScope.assertVisible(realm(), user.toRepresentation());   // multi-tenant: never role-change another tenant's user
         // Remove all member/admin roles, then add the new one.
         List<RoleRepresentation> current = user.roles().realmLevel().listAll();
         List<RoleRepresentation> toRemove = current.stream()
@@ -175,16 +180,17 @@ public class KeycloakAdminService {
     public void updateEnabled(String id, boolean enabled) {
         UserResource user = realm().users().get(id);
         UserRepresentation rep = user.toRepresentation();
-        userScope.assertVisible(realm(), rep);   // SaaS: never enable/disable another tenant's user
+        userScope.assertVisible(realm(), rep);   // multi-tenant: never enable/disable another tenant's user
         rep.setEnabled(enabled);
         user.update(rep);
     }
 
     /**
      * Permanently removes the Keycloak user. Used by the member-erasure
-     * orchestration (after the OSS content purge) and by cancel-invite. The
+     * orchestration (after the content purge) and by cancel-invite. The
      * tenant-visibility check fires first so an admin can never delete a user
-     * in another tenant (SaaS); in the OSS edition it is a pass-through.
+     * in another tenant (multi-tenant); in a single-tenant install it is a
+     * pass-through.
      */
     public void deleteUser(String id) {
         UserResource user = realm().users().get(id);
@@ -290,7 +296,7 @@ public class KeycloakAdminService {
         );
     }
 
-    // ---- Connector client (ADR-0006, ADR-pending Phase 10) ----------------
+    // ---- Connector client (confidential, PKCE S256 + client secret) -------
 
     /**
      * Returns the connector client's current secret in masked form

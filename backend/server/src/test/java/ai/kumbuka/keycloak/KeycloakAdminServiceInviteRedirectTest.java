@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.keycloak;
 
 import io.quarkus.test.InjectMock;
@@ -22,7 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * When {@code kumbuka.console-base-url} is configured (the SaaS edition), the
+ * When {@code kumbuka.console-base-url} is configured (a hosted deployment), the
  * invite / resend email must carry the console as {@code redirect_uri} (with
  * the {@code kumbuka-admin} client) so the user lands back on the console after
  * setting their password — not on Keycloak's generic confirmation page.

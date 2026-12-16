@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import ai.kumbuka.domain.Scope;
@@ -19,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Real-behaviour tests for {@link TenantDataPurgeService} against the
  * DevServices Postgres. Drives the JPQL/native DELETE chain that
- * discharges the OSS-side cleanup at the end of a 30-day tenant purge.
+ * discharges this service's cleanup at the end of a 30-day tenant purge.
  *
  * <p>Invariants enforced:
  *   • scope_stats is cascaded by Postgres (ON DELETE CASCADE on

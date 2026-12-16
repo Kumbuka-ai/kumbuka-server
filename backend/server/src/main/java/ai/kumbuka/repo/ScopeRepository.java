@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * Scopes are addressed externally by their {@code slug} (kebab-case, the URL
- * identity per ADR-0007); the {@code id} is a surrogate UUID used only as
+ * identity); the {@code id} is a surrogate UUID used only as
  * the FK target for {@code memory.scope_id}.
  *
  * Tools and the admin API both look up scopes by slug; only the data layer
@@ -38,7 +38,7 @@ public class ScopeRepository implements PanacheRepositoryBase<Scope, UUID> {
     // The tenant axis is enforced structurally — Hibernate's @TenantId
     // filter on Scope adds `tenant_id = :currentTenant` to every query
     // automatically, and Postgres RLS catches anything that misses
-    // (ADR-0011). The queries below do not — and must not — repeat that
+    // (two-layer tenant enforcement). The queries below do not — and must not — repeat that
     // predicate by hand.
 
     public Optional<Scope> findBySlug(String slug) {

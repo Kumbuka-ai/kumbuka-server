@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.domain;
 
 import jakarta.persistence.AttributeConverter;
@@ -5,7 +11,7 @@ import jakarta.persistence.Converter;
 
 /**
  * Where a memory came from. Server-derived from the request channel
- * (see ADR-0008): admin endpoints mark their writes CONSOLE.
+ * (never a client flag): admin endpoints mark their writes CONSOLE.
  * {@code SYSTEM} is the server-derived identity the guidance overlay
  * stamps on its transient (never-persisted) entries — no caller-facing writer
  * emits it, and a persisting write carrying it is refused at the repository seam.
@@ -33,13 +39,12 @@ public enum SourceChannel {
      * widened in V12 and V19 — belong to a table this binary no longer reads.
      *
      * <p>It stays because this enum is part of the library surface the composed
-     * stack consumes, not because the core still uses it. Measured in sprint
-     * 188.17: {@code platform-app}'s {@code ScopeDirectoryFromCore.notLocked}
-     * passes this member to {@code MemberWritePolicy.assertScopeWritable} to
-     * make the per-scope check on the channel that surface is — deliberately,
-     * to reproduce what {@code platform.scope_access} publishes as
-     * {@code can_write}. Dropping the member here would not remove dead code;
-     * it would break that build. So the decision is not this service's alone.
+     * stack consumes, not because the core still uses it. A downstream
+     * composition build passes this member to
+     * {@code MemberWritePolicy.assertScopeWritable} to make the per-scope check
+     * on the channel that surface is — deliberately, to reproduce what
+     * {@code platform.scope_access} publishes as {@code can_write}. Dropping
+     * the member here would not remove dead code; it would break that build.
      */
     MCP("mcp"),
     /**

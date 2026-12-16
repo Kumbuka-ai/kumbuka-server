@@ -239,9 +239,8 @@ jobs:
         run: mvn -B -ntp -Dmaven.main.skip=true -Dmaven.test.skip=true -Dquarkus.build.skip=true -pl spi,security-contract,security-quarkus,server -am deploy
 
 
-  # The Keycloak image is built & released from its own repository since
-  # github.com/kumbuka-ai/kumbuka-keycloak (versioned independently
-  # via KEYCLOAK_VERSION). It is no longer built here.
+  # The Keycloak image is built & released from its own repository
+  # (versioned independently via KEYCLOAK_VERSION). It is not built here.
 
   # ---------------------------------------------------------------------
   # GitHub Release with auto-generated notes + image coordinates.
@@ -285,12 +284,11 @@ jobs:
           \`\`\`
 
           The Keycloak image is released separately and pinned via
-          \`KEYCLOAK_VERSION\` in deploy.env — see
-          github.com/$OWNER/kumbuka-keycloak.
+          \`KEYCLOAK_VERSION\` in deploy.env.
 
           ## Maven artifacts (GitHub Packages)
 
-          The frozen tenancy SPI (consumed by the commercial multi-tenant edition):
+          The frozen tenancy SPI (consumed by multi-tenant downstream composition builds):
 
           \`\`\`xml
           <dependency>
@@ -322,7 +320,7 @@ jobs:
 
           Repository: \`https://maven.pkg.github.com/$OWNER/kumbuka-server\`
 
-          Pull the matching console image from \`kumbuka-console\` for end-to-end deploys."
+          Pull the matching console image for end-to-end deploys."
 
   # -------------------------------------------------------------------------
   # The documentation fragment of this release, put on GHCR as

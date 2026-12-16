@@ -1,3 +1,9 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ---------------------------------------------------------------------------
 # docker-compose.prod.yml — kumbuka production topology.
 #
@@ -39,8 +45,8 @@ volumes:
 
 services:
   # Renamed from `postgres` to avoid a network-alias collision: the host Caddy
-  # network (jba-stack_internal) already has a service aliased `postgres`
-  # (n8n's DB). kumbuka-backend/keycloak join that network too, so an
+  # network may already have a service aliased `postgres` (another
+  # application's DB). kumbuka-backend/keycloak join that network too, so an
   # unqualified `postgres` would be ambiguous. This DB stays on kumbuka-internal
   # only; the unique name keeps resolution unambiguous.
   kumbuka-postgres:
@@ -67,8 +73,8 @@ services:
       retries: 10
 
   kumbuka-keycloak:
-    # Theme + both realms are now baked into this image and rendered at boot
-    # from the source of truth in github.com/kumbuka-ai/kumbuka-keycloak
+    # Theme + both realms are baked into this image (built in its own
+    # repository) and rendered at boot.
     # Versioned independently of KUMBUKA_VERSION via KEYCLOAK_VERSION.
     image: ghcr.io/kumbuka-ai/kumbuka-keycloak:${KEYCLOAK_VERSION}
     restart: unless-stopped
@@ -86,7 +92,7 @@ services:
       # Realm secrets rendered into the baked realm imports by the image's
       # entrypoint. The realms already exist in the DB, so import is a no-op and
       # a missing var only skips (never crashes) that realm — but keep these in
-      # deploy.env so a fresh bootstrap imports cleanly. (See kumbuka-keycloak.)
+      # deploy.env so a fresh bootstrap imports cleanly.
       KUMBUKA_ADMIN_CLIENT_SECRET: ${KUMBUKA_ADMIN_CLIENT_SECRET}
       KUMBUKA_BACKEND_CLIENT_SECRET: ${KUMBUKA_BACKEND_CLIENT_SECRET}
       KUMBUKA_CONNECTOR_CLIENT_SECRET: ${KUMBUKA_CONNECTOR_CLIENT_SECRET}
@@ -137,7 +143,6 @@ services:
       KUMBUKA_ADMIN_CLIENT_SECRET: ${KUMBUKA_ADMIN_CLIENT_SECRET}
       KUMBUKA_BACKEND_CLIENT_ID: ${KUMBUKA_BACKEND_CLIENT_ID}
       KUMBUKA_BACKEND_CLIENT_SECRET: ${KUMBUKA_BACKEND_CLIENT_SECRET}
-      BACKEND_SESSION_SECRET: ${BACKEND_SESSION_SECRET}
     networks:
       - kumbuka-internal
       - caddy-external

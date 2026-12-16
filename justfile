@@ -1,3 +1,9 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ---------------------------------------------------------------------------
 # justfile — common dev targets for kumbuka.ai
 #   Install just:  brew install just
@@ -11,13 +17,12 @@ set positional-arguments
 default:
     @just --list
 
-# Bring up the full stack (postgres + keycloak + backend + frontend + caddy).
-# Until Phase 2/6 land, the `app` profile services will fail to build — use
-# `infra` for the parts that exist today.
+# Bring up the stack (postgres + keycloak + backend + caddy). The admin
+# console is not part of this compose file; see docker-compose.yml.
 up:
     docker compose --profile app up -d --build
 
-# Bring up only infrastructure (postgres + keycloak + caddy). Useful in Phase 0/1.
+# Bring up only infrastructure (postgres + keycloak + caddy), without the backend.
 infra:
     docker compose up -d postgres keycloak caddy
 
@@ -53,14 +58,10 @@ psql-keycloak:
 test:
     cd backend && mvn -B -ntp test
 
-# Run backend integration tests (Testcontainers; Phase 11).
+# Run backend integration tests (Testcontainers).
 test-it:
     cd backend && mvn -B -ntp verify -Pintegration
 
 # Validate Caddyfile syntax.
 caddy-validate:
     docker run --rm -v $PWD/Caddyfile:/etc/caddy/Caddyfile caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
-
-# Print the OAuth Protected Resource Metadata (sanity check, once backend is up).
-prm:
-    curl -fsS https://$KUMBUKA_DOMAIN/.well-known/oauth-protected-resource | jq .

@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
 # finish-fresh-install.sh — the one step that finishes a FRESH installation.
 #
@@ -43,7 +49,7 @@
 #
 # Environment (all optional)
 #   KUMBUKA_DB_NAME   database                       (default: kumbuka)
-#   KUMBUKA_DB_USER   the app role — migrator AND runtime in a CE install
+#   KUMBUKA_DB_USER   the app role — migrator AND runtime in this install
 #                                                    (default: kumbuka)
 #   POSTGRES_USER     the role this script connects as (default: KUMBUKA_DB_USER)
 #   PSQL              how to reach psql              (default: psql)
@@ -66,7 +72,7 @@ PSQL="${PSQL:-psql}"
 
 echo "finish-fresh-install: database=$DB app-role=$APP_ROLE connecting-as=$CONNECT_AS"
 
-# The CE installation has ONE role: it migrates and it runs. Both `migrator`
+# The installation init-db.sh creates has ONE role: it migrates and it runs. Both `migrator`
 # and `runtime` are therefore the same name, which is exactly the shape the
 # relocation's two ALTER ROLE statements need — one scoped IN DATABASE, one
 # global. A deployment with a separate migrator passes its own values.

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+  SPDX-License-Identifier: AGPL-3.0-only
+  This file is part of Kumbuka and is licensed under the GNU Affero
+  General Public License v3.0 only. See the LICENSE file in the
+  repository root for the full licence text.
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -15,9 +22,8 @@
 
     <name>kumbuka-spi</name>
     <description>
-        Frozen interfaces consumed by the commercial multi-tenant edition
-        of kumbuka. See ADR-0011 (in the kumbuka-server repo) for the
-        contract details. SPI v1.0.0 is the line that does not move
+        Frozen interfaces consumed by a multi-tenant downstream composition
+        build of kumbuka. The contract is documented on the interfaces. SPI v1.0.0 is the line that does not move
         without a major version bump.
     </description>
 

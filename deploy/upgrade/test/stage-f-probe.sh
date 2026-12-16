@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
 # ===========================================================================
 # stage-f-probe.sh — witnesses the stage-F relocation against a throwaway
 # Postgres, with a RED counter-probe for every claim it makes.
@@ -20,11 +26,12 @@
 #                reset still happens and the other setting survives
 #   reforward    step, revert, step — the second move is green
 #
-#   The CE shape (sprint/186.5) — ONE role, migrator and runtime at once, as
+#   The one-role shape — ONE role, migrator and runtime at once, as
 #   postgres/init-db.sh creates it. The cases above all migrate as a
-#   SUPERUSER with a separate runtime role, which is the ops-console shape;
+#   SUPERUSER with a separate runtime role, which is the multi-tenant
+#   deployment's shape;
 #   that is why neither B1 nor B2 was visible here before.
-#   fresh-ce     a fresh CE installation, the finishing step, three starts
+#   fresh-ce     a fresh one-role installation, the finishing step, three starts
 #   revert-ce    relocate then revert where the runtime role OWNS platform
 #   db-mismatch  both scripts refuse when db is not the connected database
 #
@@ -37,7 +44,7 @@
 #   red-revert-path   a foreign search_path must stop the revert, unchanged —
 #                     at index 1 and away from it
 #   red-revert-window without the revert the old image cannot start; with it, it can
-#   red-fresh-ce     without the finishing step a fresh CE install starts once
+#   red-fresh-ce     without the finishing step a fresh one-role install starts once
 #   red-revert-ce    the OLD revert condition strips the schema owner
 #   red-db-mismatch  without the db check the two halves come apart silently
 #
@@ -61,7 +68,7 @@ CT="${PROBE_CONTAINER:-kumbuka-stage-f-acceptance}"
 DB=kumbuka
 MIGRATOR=postgres
 RUNTIME=kumbuka
-# The single role of the CE shape — migrator and runtime at once.
+# The single role of the one-role shape — migrator and runtime at once.
 CE_ROLE=kumbuka
 KEEP="${KEEP:-}"
 
@@ -136,7 +143,7 @@ public class StageFFlyway {
             .outOfOrder(true);
         // The tenant binding the image registers via quarkus.flyway.callbacks.
         // The two-role cases migrate as a SUPERUSER and never needed it —
-        // superusers bypass RLS. The CE cases migrate as the app role, which
+        // superusers bypass RLS. The one-role cases migrate as the app role, which
         // does not, and without this V7 cannot fill `team.alias`: FORCE RLS
         // hides the rows it has to update, and the NOT NULL then fails with
         // "column \"alias\" of relation \"team\" contains null values".
@@ -173,7 +180,7 @@ flyway() { java -cp "$WORK/java:$CP" StageFFlyway --url="jdbc:postgresql://local
 
 sqla() { docker exec -i "$CT" psql -v ON_ERROR_STOP=1 -U "$MIGRATOR" -d postgres -qtAc "$1"; }
 # sqla() is pinned to the `postgres` database. Anything that asks about a
-# NAMED database — which every CE case does, because db-mismatch deliberately
+# NAMED database — which every one-role case does, because db-mismatch deliberately
 # uses two — must say which, or it reads the wrong catalogue and reports a
 # green that measured nothing.
 sqlin() { docker exec -i "$CT" psql -v ON_ERROR_STOP=1 -U "$MIGRATOR" -d "$1" -qtAc "$2"; }
@@ -207,7 +214,7 @@ reset_cluster() {
 }
 
 # ---------------------------------------------------------------------------
-# The CE shape: ONE role, which migrates AND runs, exactly as init-db.sh
+# The one-role shape: ONE role, which migrates AND runs, exactly as init-db.sh
 # creates it. This is the installation a self-hoster gets, and it is the shape
 # the two-role cases above never model — which is why B1 and B2 were only
 # found by review and not by this suite.
@@ -266,7 +273,8 @@ old_chain_dir() {
   printf '%s' "$d"
 }
 
-# EE chain, materialised from the platform repo when present, otherwise skipped.
+# A downstream migration chain, materialised from a sibling checkout when
+# present (PLATFORM_ROOT), otherwise skipped.
 ee_chain_dir() {
   local d="$WORK/ee" p="${PLATFORM_ROOT:-$SERVER_ROOT/../platform}"
   mkdir -p "$d"
@@ -301,7 +309,7 @@ stage_f_state() {
 # A stand-in for Hibernate and named as one: the probe carries no entity
 # mappings and building a persistence unit here would be a second model of the
 # application's own. What it reproduces exactly is the resolution rule that
-# sprint/185.2 measured the old image failing on.
+# the old image was measured failing on.
 hibernate_would_find() {   # hibernate_would_find <table>
   as "$RUNTIME" "SELECT coalesce(to_regclass(current_schema() || '.$1')::text, '<absent>')"
 }
@@ -399,8 +407,8 @@ case_fresh() {
     *) bad "the inventory is in platform" "observed: $plat" ;;
   esac
   case "$plat" in
-    *import_credits*tenant_limits*) ok "the EE tables came along (V10002)" ;;
-    *) say "EE chain not present in this checkout — V10002 not exercised" ;;
+    *import_credits*tenant_limits*) ok "the downstream tables came along (V10002)" ;;
+    *) say "downstream chain not present in this checkout — V10002 not exercised" ;;
   esac
 
   say "history before the step: public=$(history_in public) platform=$(history_in platform)"
@@ -481,7 +489,7 @@ case_rollback() {
   say "now the OLD chain (V1..V22, no V23) against that database:"
   local out; out="$(flyway --locations="filesystem:$(old_chain_dir),filesystem:$(ee_chain_dir)" --action=migrate)"
   printf '%s\n' "$out" | sed 's/^/       /'
-  # What the dispatch expected here is that V23 counts as a future migration and
+  # One might expect here that V23 counts as a future migration and
   # goes unremarked. It does not. Flyway 12 validates as part of migrate, and an
   # applied version it cannot resolve locally is a hard stop.
   if printf '%s\n' "$out" | grep -q 'migrate OK'; then
@@ -530,7 +538,7 @@ case_window() {
   say "  platform: $plat"
   if [[ "$cs" == "platform" && "$plat" != *scope* ]]; then
     gap "in this window an unqualified entity mapping resolves into an empty schema" \
-        "current_schema() is already 'platform' while the tables are still in 'public'. Flyway is fine, but a restart of the OLD image validates its entities against 'platform' and finds nothing. The window still exists and must be kept short — but since sprint/185.3 it is no longer one-way: stage-f-relocate-history-revert.sql closes it, and red-revert-window measures that it does."
+        "current_schema() is already 'platform' while the tables are still in 'public'. Flyway is fine, but a restart of the OLD image validates its entities against 'platform' and finds nothing. The window still exists and must be kept short — but with the revert file it is no longer one-way: stage-f-relocate-history-revert.sql closes it, and red-revert-window measures that it does."
   else
     ok "current_schema() and the tables agree in the window (cs=$cs)"
   fi
@@ -569,7 +577,7 @@ install_routing_fn() {  # install_routing_fn "<search_path>"
 # ===========================================================================
 # CATALOGUE — who may touch what in platform, after the move.
 #
-# The provider role is created here the way the ops-console bootstrap leaves it:
+# The provider role is created here the way a deployment bootstrap leaves it:
 # renamed from the chain's kumbuka_ops_reader to kumbuka_operator, holding the
 # table grants V6 gave it and nothing on the schema platform beyond USAGE.
 # ===========================================================================
@@ -581,7 +589,7 @@ prepare_moved_db_with_operator() {
   run_upgrade_step >/dev/null
   flyway --locations="filesystem:$MIGRATIONS,filesystem:$(ee_chain_dir)" --action=migrate | tail -1
   owner_sweep
-  # what ops-console's bootstrap 14 does
+  # what the deployment bootstrap's search-path step does
   sql "GRANT USAGE ON SCHEMA platform TO kumbuka_operator" >/dev/null
   sql "ALTER ROLE kumbuka_operator SET search_path = platform, public" >/dev/null
 }
@@ -755,7 +763,7 @@ case_red_routing() {
 # ===========================================================================
 # The way back. This is the case the whole file exists around: between the
 # upgrade step and the deploy of the V23 image the old image cannot restart,
-# and until sprint/185.3 there was nothing to undo the step with.
+# and before the revert file there was nothing to undo the step with.
 # ===========================================================================
 case_revert() {
   hdr "REVERT — production state, the step, and then the way back"
@@ -773,7 +781,7 @@ case_revert() {
   say "the way back:"
   run_revert_step | sed 's/^/       /'
 
-  # The three facts the dispatch names, each on its own so a failure says which.
+  # The three facts of the pre-stage-F state, each on its own so a failure says which.
   [[ "$(history_in public)" != "<absent>" && "$(history_in platform)" == "<absent>" ]] \
     && ok "the history is back in public" \
     || bad "the history is back in public" \
@@ -814,7 +822,7 @@ case_revert() {
 # stands ahead of it. A revert reading setconfig[1] then finds no search_path at
 # all, leaves its variables NULL, skips the RESET that hangs on them — and still
 # reports the pre-stage-F state restored, while the old image goes on failing to
-# start. Measured in sprint/185.5, corrected there.
+# start. Measured, and corrected.
 # ===========================================================================
 case_revert_extra() {
   hdr "REVERT — a setting standing BEFORE the search_path: the reset still happens, and the setting survives"
@@ -1049,12 +1057,12 @@ case_red_revert_window() {
 }
 
 # ===========================================================================
-# THE CE SHAPE — sprint/186.5. Everything below drives the ONE-ROLE
+# THE ONE-ROLE SHAPE. Everything below drives the ONE-ROLE
 # installation that init-db.sh actually creates.
 # ===========================================================================
 
 case_fresh_ce() {
-  hdr "FRESH-CE — a fresh CE installation, started three times"
+  hdr "FRESH — a fresh one-role installation, started three times"
   reset_cluster_ce
 
   local attrs; attrs="$(ce_role_attrs)"
@@ -1106,7 +1114,7 @@ case_fresh_ce() {
 }
 
 case_revert_ce() {
-  hdr "REVERT-CE — the revert must not strip the schema OWNER"
+  hdr "REVERT (one role) — the revert must not strip the schema OWNER"
   reset_cluster_ce
   flyway_as "$CE_ROLE" "$DB" --locations="filesystem:$(old_chain_dir)" --action=migrate | tail -1
 
@@ -1160,12 +1168,12 @@ case_db_mismatch() {
            "history and/or role settings moved: hist=$before_hist->$(sqlin kumbuka_prod "SELECT coalesce(to_regclass('public.flyway_schema_history')::text,'-')") settings=$before_settings->$(sqla "SELECT count(*) FROM pg_db_role_setting")"
 }
 
-# --- the three red probes of sprint/186.5 ----------------------------------
+# --- the three red probes of the one-role shape ----------------------------
 # Each takes the fix back out of a COPY of the artefact and shows the case go
 # red. A fix whose removal changes nothing was never the fix.
 
 case_red_fresh_ce() {
-  hdr "RED — without the finishing step a fresh CE installation starts once"
+  hdr "RED — without the finishing step a fresh one-role installation starts once"
   reset_cluster_ce
   flyway_as "$CE_ROLE" "$DB" --locations="filesystem:$MIGRATIONS" --action=migrate | grep -E 'RESULT' | head -1
   say "start 2, with the finishing step deliberately NOT run:"
@@ -1180,7 +1188,7 @@ case_red_revert_ce() {
   hdr "RED — the OLD revert condition strips the owner"
   reset_cluster_ce
   flyway_as "$CE_ROLE" "$DB" --locations="filesystem:$(old_chain_dir)" --action=migrate | tail -1
-  # The revert as it stood before sprint/186.5: has_schema_privilege, which is
+  # The revert as it stood in an earlier version: has_schema_privilege, which is
   # true for an owner too.
   local old="$WORK/revert-old.sql"
   awk '/RED-ANCHOR-BEGIN owner-safe-revoke/{skip=1;
@@ -1205,7 +1213,7 @@ case_red_db_mismatch() {
   sqla "CREATE DATABASE $DB OWNER $CE_ROLE" >/dev/null
   flyway_as "$CE_ROLE" kumbuka_prod --locations="filesystem:$(old_chain_dir)" --action=migrate | tail -1
 
-  # The relocation with the sprint/186.5 guard taken back out.
+  # The relocation with the database-name guard taken back out.
   local old="$WORK/relocate-nodbcheck.sql"
   awk '/^    IF db <> current_database\(\) THEN$/{skip=1}
        skip && /^    END IF;$/{skip=0; next}

@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.erasure;
 
 import jakarta.ws.rs.core.Response;
@@ -25,7 +31,7 @@ import java.util.UUID;
  * <h3>Why 503</h3>
  *
  * <p>The refusal is bound to a missing component, not to the caller, and it
- * ends when that component is built. The ops-console treats any answer
+ * ends when that component is built. The calling orchestrator treats any answer
  * outside 2xx as "not reachable" and aborts, which is the intended effect
  * here.
  *

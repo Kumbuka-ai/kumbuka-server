@@ -24,16 +24,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * regression lock. On the hosted (SaaS) platform the connector card must
+ * regression lock. On a hosted platform the connector card must
  * resolve the single generic client id ({@code kumbuka-connector}, NOT a
  * retired {@code kumbuka-connector-<alias>}), must not expose a secret, and must
  * refuse rotation with 409.
  *
- * <p>The SaaS branch is reached by setting the MCP URL template — the same
+ * <p>The hosted branch is reached by setting the MCP URL template — the same
  * signal {@link AdminConnectorResource#isSaas(String)} keys on — via a
  * {@link TestProfile}. This is the path the earlier per-tenant tests never covered:
- * they only exercised the CE case (blank template). It cannot share
- * {@link AdminConnectorResourceTest} because that class asserts the CE
+ * they only exercised the self-hosted case (blank template). It cannot share
+ * {@link AdminConnectorResourceTest} because that class asserts the self-hosted
  * behaviour (a visible masked secret), which the template would break.
  */
 @QuarkusTest
@@ -61,7 +61,7 @@ class AdminConnectorResourceSaasTest {
                 .body("endpoint", equalTo("https://mcp.kumbuka.ai/mcp"))
                 .body("mcpUrl", equalTo("https://mcp.kumbuka.ai/mcp"));
 
-        // The provider-managed secret is never fetched on the SaaS path.
+        // The provider-managed secret is never fetched on the hosted path.
         verify(keycloak, never()).getConnectorSecretMasked(anyString());
     }
 

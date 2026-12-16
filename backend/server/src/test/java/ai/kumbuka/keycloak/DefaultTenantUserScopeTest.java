@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.keycloak;
 
 import org.junit.jupiter.api.Test;
@@ -14,11 +20,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * The OSS single-tenant {@link DefaultTenantUserScope} is a pass-through:
+ * The single-tenant {@link DefaultTenantUserScope} is a pass-through:
  * listing returns the whole realm, there is no visibility guard, and there is
- * no tenant enrolment. These pin that contract so the OSS edition can never
- * silently turn into a partial tenant filter (the SaaS edition supplies its
- * own membership-scoped implementation).
+ * no tenant enrolment. These pin that contract so the single-tenant default can
+ * never silently turn into a partial tenant filter (a multi-tenant build
+ * supplies its own membership-scoped implementation).
  */
 class DefaultTenantUserScopeTest {
 
@@ -44,7 +50,7 @@ class DefaultTenantUserScopeTest {
         assertThatCode(() -> scope.enrolNewUser(realm, "any-id"))
             .doesNotThrowAnyException();
 
-        // OSS edition touches no Organization / user API for the guard or enrol.
+        // The single-tenant default touches no Organization / user API for the guard or enrol.
         verifyNoInteractions(realm);
     }
 }

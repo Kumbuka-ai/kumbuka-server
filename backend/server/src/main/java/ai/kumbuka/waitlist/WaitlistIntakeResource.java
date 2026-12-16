@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.waitlist;
 
 import io.agroal.api.AgroalDataSource;
@@ -23,8 +29,8 @@ import java.util.regex.Pattern;
  *
  * <h3>Why this lives in kumbuka-server</h3>
  *
- * The two-backend split puts the waitlist <em>table</em> + approve flow in the
- * ops-console backend, but the public network path (console.kumbuka.ai/api/* →
+ * The waitlist <em>table</em> and its approve flow belong to the provider's
+ * operations backend, but the public network path (console.kumbuka.ai/api/* →
  * kumbuka-backend) only exists here. So kumbuka-server owns ONLY this INSERT-only
  * intake endpoint. The Caddy edge routes {@code /api/public/*} to this backend
  * and rate-limits it.
@@ -40,10 +46,9 @@ import java.util.regex.Pattern;
  *
  * <h3>Table</h3>
  *
- * Writes to {@code ops.waitlist_entry}, owned by the ops-console Flyway
- * (V4__waitlist_intake.sql is the source of truth). kumbuka-server's Flyway does
- * NOT manage it; the app role gets a narrow INSERT grant via the ops-console
- * deploy bootstrap (09-waitlist-grants.sql). This endpoint only ever INSERTs;
+ * Writes to {@code ops.waitlist_entry}, owned by the operations backend's
+ * migrations. kumbuka-server's Flyway does NOT manage it; the app role gets a
+ * narrow INSERT grant from that deployment's bootstrap. This endpoint only ever INSERTs;
  * {@code status}/{@code id}/timestamps default in the DB.
  */
 @Path("/api/public/waitlist-intake")
@@ -59,7 +64,7 @@ public class WaitlistIntakeResource {
     private static final String SQLSTATE_UNIQUE_VIOLATION = "23505";
 
     // UTM attribution field caps. Sanitizing lengths only — the DB
-    // columns are plain TEXT (ops-console V7); the public intake truncates
+    // columns are plain TEXT; the public intake truncates
     // defensively because it must not trust upstream (the n8n router also caps).
     private static final int MAX_UTM_SOURCE = 64;
     private static final int MAX_UTM_MEDIUM = 64;

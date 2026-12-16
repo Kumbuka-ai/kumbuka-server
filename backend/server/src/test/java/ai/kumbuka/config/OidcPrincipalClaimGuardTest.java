@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.config;
 
 import ai.kumbuka.testsupport.RepositoryRoot;
@@ -74,7 +80,7 @@ class OidcPrincipalClaimGuardTest {
     void abortsWhenCorrectKeyMissing() {
         assertThatThrownBy(() -> OidcPrincipalClaimGuard.verifyTenant(configFor("admin", null, null), "admin"))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("ADR-0008");
+            .hasMessageContaining("authorship is the Keycloak sub");
     }
 
     @Test
@@ -116,13 +122,14 @@ class OidcPrincipalClaimGuardTest {
      * <p>Every case above hands the guard a configuration the test itself
      * wrote, which pins the guard's behaviour and nothing else: they would all
      * stay green with the shipped pin deleted, mis-pathed, or set to the very
-     * claim ADR-0008 forbids. {@code observerRunsAgainstRealConfigWithoutThrowing}
+     * claim the authorship rule forbids. {@code observerRunsAgainstRealConfigWithoutThrowing}
      * does touch the real config, but under the test profile, which disables the
      * {@code admin} tenant — so it exercises the disabled-branch no-op and
      * asserts nothing about the pin either.
      *
      * <p>The expectation {@code sub} is written out here as a literal, on the
-     * authority of ADR-0008 and the sprint that commissioned this case. Reading
+     * authority of the authorship rule: authorship is the Keycloak sub,
+     * derived by the server. Reading
      * it from {@code application.properties} and comparing it to itself would
      * pass whatever the file said, and reading it from
      * {@code OidcPrincipalClaimGuard.EXPECTED} would only move the same
@@ -147,7 +154,7 @@ class OidcPrincipalClaimGuardTest {
 
             assertThat(shipped.getProperty(correctKey))
                 .as("%s must be 'sub' in the shipped application.properties: authorship is "
-                  + "the Keycloak sub (ADR-0008), and sub-keyed erasure matches on strict "
+                  + "the Keycloak sub, and sub-keyed erasure matches on strict "
                   + "equality. Anything else stamps preferred_username as the acting subject.",
                   correctKey)
                 .isEqualTo("sub");

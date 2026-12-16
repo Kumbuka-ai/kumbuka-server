@@ -1,3 +1,9 @@
+// Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+// SPDX-License-Identifier: AGPL-3.0-only
+// This file is part of Kumbuka and is licensed under the GNU Affero
+// General Public License v3.0 only. See the LICENSE file in the
+// repository root for the full licence text.
+
 package ai.kumbuka.tenancy;
 
 import io.agroal.api.AgroalDataSource;
@@ -19,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * and the deliberate carve-outs.
  *
  * <p>The reserved-alias <em>list</em> (console/ops/auth/...) is an
- * application-layer concern in ops-console's TenantProvisioningService —
+ * application-layer concern of tenant provisioning —
  * NOT a DB constraint — so this IT does not assert any specific reserved
  * name. What it does assert is the structural shape the DB enforces:
  *
@@ -30,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *       hostname can land in the routing key);</li>
  *   <li>uniqueness: two tenants cannot share an alias;</li>
  *   <li>the {@code 'default'} carve-out — the literal that V7 backfills
- *       on the singleton CE seed row — is accepted even though it is
+ *       on the singleton seed row — is accepted even though it is
  *       only 7 chars and would otherwise still pass the regex anyway.
  *       Asserting this guards against accidental tightening of the
  *       constraint that would make the migration itself fail.</li>
