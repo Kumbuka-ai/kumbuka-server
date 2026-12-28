@@ -331,9 +331,11 @@ compose config. Further workflows: `security` (Semgrep, Trivy, Gitleaks),
 `source hygiene`, `migration hygiene` and `docs fragment check`.
 
 A release is a tag `vX.Y.Z`. [`release.yml`](.github/workflows/release.yml)
+refuses a tag whose version has no section in [`CHANGELOG.md`](CHANGELOG.md),
 runs the suite at the tag, pushes the scanned image as
-`ghcr.io/kumbuka-ai/kumbuka-backend:{vX.Y.Z,X.Y.Z,latest}`, and deploys the
-libraries to GitHub Packages:
+`ghcr.io/kumbuka-ai/kumbuka-backend:{vX.Y.Z,X.Y.Z,latest}`, deploys the
+libraries to GitHub Packages, and creates the GitHub release with that section
+as its text:
 
 | Artifact | Contents |
 |---|---|
