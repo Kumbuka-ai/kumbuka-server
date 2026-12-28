@@ -36,6 +36,31 @@ env:
 
 jobs:
   # -------------------------------------------------------------------------
+  # THE CHANGELOG GATE (docs/changelog.md of Kumbuka-ai/workflows): a tag
+  # whose version has no section in CHANGELOG.md, an empty or doubled one,
+  # the unrewritten generated draft, or in a public repository an internal
+  # address is red here, naming why, and the jobs that build, publish and
+  # release wait for it and do not start. It reads the tagged tree: the tag a
+  # push carries, or the `tag` a dispatch names.
+  #
+  # The documentation fragment needs no other job by design and does not wait
+  # for it.
+  # -------------------------------------------------------------------------
+  changelog:
+    name: changelog section of the tag
+    runs-on: apollo
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: Kumbuka-ai/workflows/.github/actions/changelog-release@65121e9e8f4400a9209f781e98b2df2847fddb96 # main
+        with:
+          tag: ${{ inputs.tag || github.ref_name }}
+
+  # -------------------------------------------------------------------------
   # ONE JOB, ONE BUILD. The tag's version is stamped first, the suite runs at
   # the tag on that tree, the image is built from that very build and scanned,
   # and both the image and the library jars that are published come from it.
@@ -44,6 +69,7 @@ jobs:
   # -------------------------------------------------------------------------
   release:
     name: release · suite at the tag, image and library from that build
+    needs: [changelog]
     runs-on: apollo
     timeout-minutes: 60
     permissions:
@@ -244,7 +270,8 @@ jobs:
   # via KEYCLOAK_VERSION). It is no longer built here.
 
   # ---------------------------------------------------------------------
-  # GitHub Release with auto-generated notes + image coordinates.
+  # GitHub Release: the tag's section of CHANGELOG.md, image coordinates and
+  # the auto-generated notes.
   # ---------------------------------------------------------------------
   github-release:
     name: github release
@@ -254,6 +281,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      # The section of the tag in CHANGELOG.md, read as the gate job read it:
+      # the head of the release notes, before what this job adds below it.
+      - id: changelog
+        uses: Kumbuka-ai/workflows/.github/actions/changelog-release@65121e9e8f4400a9209f781e98b2df2847fddb96 # main
+        with:
+          tag: ${{ inputs.tag || github.ref_name }}
 
       - id: meta
         env:
@@ -269,6 +305,7 @@ jobs:
 
       - name: gh release create
         env:
+          CHANGELOG_NOTES: ${{ steps.changelog.outputs.notes-file }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
@@ -277,7 +314,8 @@ jobs:
           gh release create "$TAG" \
             --title "$TAG" \
             --generate-notes \
-            --notes "
+            --notes "$(cat "$CHANGELOG_NOTES")
+
           ## Container images
 
           \`\`\`
