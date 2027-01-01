@@ -36,6 +36,7 @@ repository root for the full licence text.
   <a href="#configuration">Configuration</a> ·
   <a href="#development">Development</a> ·
   <a href="#project-layout">Project layout</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -82,8 +83,10 @@ than re-implementing them.
 - **Browser holds no tokens.** The console signs in through the server as a
   backend-for-frontend; the server keeps the OIDC session and issues an
   HttpOnly cookie.
-- **Immutable migrations.** Flyway migrations, once applied, are never edited;
-  a CI gate fails any pull request that changes one.
+- **Immutable migrations.** A CI gate fails any pull request that modifies,
+  deletes, renames or retypes a migration that existed at the last release tag
+  reachable from the head; a migration added after that tag is not covered
+  ([`migration-immutability.yml`](.github/workflows/migration-immutability.yml)).
 
 ## How it works
 
@@ -306,6 +309,17 @@ The compose files additionally use `KUMBUKA_DOMAIN`, `KC_HOSTNAME`,
 `ACME_EMAIL`, the database names, users and passwords, and
 `KEYCLOAK_VERSION`; see [`.env.example`](.env.example).
 
+### Security
+
+- Never expose the service without TLS. Keep secrets in `.env`, which is
+  ignored by git; the repository ships only `.env.example` and
+  `.env.prod.example` with placeholders. Change every default password and
+  client secret before deploying anywhere but your laptop.
+- Bind PostgreSQL, Keycloak and the server to the internal Docker network only;
+  in the local stack only Caddy publishes ports.
+- Set `KUMBUKA_INTERNAL_ERASURE_TOKEN` only where the internal erasure
+  endpoints are meant to be called, and to a long random value.
+
 ## Development
 
 ```bash
@@ -318,7 +332,7 @@ mvn -B -ntp verify -Pintegration    # plus the *IT integration tests
 |---|---|---|
 | Unit and component | `src/test/java/**/*Test.java` (Surefire) | Quarkus test runtime; PostgreSQL via Dev Services where a test needs a database |
 | Integration | `src/test/java/**/*IT.java` (Failsafe, profile `integration`) | Real PostgreSQL containers; the tenancy and read-contract tests run under the service roles and their grants |
-| Read-contract probes | [`deploy/read-contract/`](deploy/read-contract/README.md) | Shell probes that migrate throwaway PostgreSQL containers and check every grant of the read contract, including red probes |
+| Read-contract probes | [`deploy/read-contract/`](deploy/read-contract/README.md) | Shell probes that migrate throwaway PostgreSQL containers and check `platform.scope_access` and `platform.tenant_id_by_alias` as each role, including red probes; the grants of `platform.tag_access` are checked by the integration test `backend/server/src/test/java/ai/kumbuka/repo/TagVocabularyIT.java` |
 
 Boundary tests also run on every build: one fails if code of the former
 memory engine reappears in this service (`MemoryEngineIsOutOfTheCoreTest`),
@@ -344,6 +358,17 @@ as its text:
 | `ai.kumbuka:kumbuka-security-contract` | The facts of a call, the refusal reasons, the facts interface; pure Java |
 | `ai.kumbuka:kumbuka-security-quarkus` | The Quarkus binding of the permission check and its conformance guard |
 
+### Contributing
+
+Pull requests are welcome. Three rules are worth knowing before you start:
+
+- **Applied migrations are immutable.** Add a new `V<n>__*.sql`; never edit one
+  that has shipped. The `migration hygiene` workflow enforces it.
+- **Public source carries no internal references.** Explain the reasoning in
+  words in code comments. The `source hygiene` workflow enforces it.
+- **Every database path gets an integration test** against a real PostgreSQL,
+  not only a mocked one.
+
 ## Project layout
 
 ```
@@ -365,8 +390,12 @@ backend/
       repo/                repositories, including the scope-access view
       service/             write policy and scope rules
       tenancy/             tenant resolution and database binding
+      util/                validators of scope slugs and tag tokens
       version/, waitlist/  version endpoint, public waitlist intake
     src/main/resources/db/migration/   Flyway migrations
+docs/
+  architecture/            architecture documentation, C4 model, rendered diagrams
+  adr/                     architecture decision records
 deploy/
   caddy/                   snippet for a host Caddy
   upgrade/                 one-off database steps (fresh install, upgrades)
@@ -378,6 +407,13 @@ docker-compose.prod.yml    production reference
 Caddyfile                  TLS and routing for the local stack
 justfile                   common targets
 ```
+
+## Architecture
+
+One Quarkus application in a Maven reactor of four modules, shipped as a
+container image and as libraries, on a PostgreSQL database whose schema
+`platform` holds the directory and the read contract the other services read.
+The architecture documentation is in [docs/architecture](docs/architecture/README.md).
 
 ## Part of Kumbuka
 
@@ -393,28 +429,6 @@ justfile                   common targets
 | [kumbuka-designsystem](https://github.com/Kumbuka-ai/kumbuka-designsystem) | Design tokens, components and rules for the Kumbuka interfaces |
 | [cimd-proxy](https://github.com/Kumbuka-ai/cimd-proxy) | OAuth 2.1 server that lets MCP clients connect by URL alone |
 | [workflows](https://github.com/Kumbuka-ai/workflows) | Shared CI security gates as reusable GitHub workflows |
-
-## Contributing
-
-Pull requests are welcome. Three rules are worth knowing before you start:
-
-- **Applied migrations are immutable.** Add a new `V<n>__*.sql`; never edit one
-  that has shipped. The `migration hygiene` workflow enforces it.
-- **Public source carries no internal references.** Explain the reasoning in
-  words in code comments. The `source hygiene` workflow enforces it.
-- **Every database path gets an integration test** against a real PostgreSQL,
-  not only a mocked one.
-
-## Security
-
-- Never expose the service without TLS. Keep secrets in `.env`, which is
-  ignored by git; the repository ships only `.env.example` and
-  `.env.prod.example` with placeholders. Change every default password and
-  client secret before deploying anywhere but your laptop.
-- Bind PostgreSQL, Keycloak and the server to the internal Docker network only;
-  in the local stack only Caddy publishes ports.
-- Set `KUMBUKA_INTERNAL_ERASURE_TOKEN` only where the internal erasure
-  endpoints are meant to be called, and to a long random value.
 
 ## License
 
