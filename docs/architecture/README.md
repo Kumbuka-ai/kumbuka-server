@@ -83,7 +83,10 @@ written by no class of this repository (see [Data model](#data-model)).
 
 The server calls no other service over HTTP than Keycloak, and it emits or
 consumes no events: `backend/server/pom.xml` carries no messaging extension
-and no REST client beyond `quarkus-keycloak-admin-rest-client`. The other
+and no REST client beyond `quarkus-keycloak-admin-rest-client`, and no main
+source names another client (`backend/*/src/main`, searched for `RestClient`,
+`java.net.http`, `HttpClient`, `WebClient`, `URLConnection`, `kafka`, `amqp`,
+`jms`, `@Incoming`, `@Outgoing` and `pg_notify`). The other
 services never call the server; they read its decisions from the database
 (the grants in `V21__platform_tenancy_directory.sql` to
 `V26__platform_tag_vocabulary.sql`).
@@ -153,12 +156,11 @@ at this commit.
 
 The direction is acyclic: no package imports one that imports it, directly or
 through others (the imports in `backend/server/src/main/java/ai/kumbuka/`).
-`auth` depends on `admin` for the permission constants alone
-(`auth/SystemRoles.java`, static imports of `admin/PlatformPermission.java`).
-The module `spi` and the package `tenancy` of `server` share the package name
-`ai.kumbuka.tenancy`; the server's classes implement the interfaces of `spi`
-in that package (`tenancy/DefaultSingleTenantResolver.java`,
-`tenancy/RequestScopedTenantContext.java`).
+`auth` depends on `admin` for the permission constants alone (the static
+imports in `backend/server/src/main/java/ai/kumbuka/auth/`). The module `spi`
+and the package `tenancy` of `server` share the package name
+`ai.kumbuka.tenancy`, and the package `tenancy` carries the default
+implementations of the interfaces of `spi` (see [Interfaces](#interfaces)).
 
 No test checks the direction of the packages. Three tests check rules about
 the packages and the modules:
@@ -171,8 +173,8 @@ the packages and the modules:
   `ai.kumbuka.overlay` and `ai.kumbuka.wellknown`.
 - `tenancy/TenantRawSqlArchitectureTest.java` rejects a class of the main tree
   that issues native SQL or raw JDBC without carrying `@TenantBound`, other
-  than the three classes on its allowlist (`tenancy/TenantDatabaseBinding.java`,
-  `tenancy/TenantyMigrationCallback.java`, `waitlist/WaitlistIntakeResource.java`).
+  than the three classes of the packages `tenancy` and `waitlist` on the
+  allowlist written in the test.
 - The enforcer rule `contract-has-no-dependency` of
   `backend/security-contract/pom.xml` rejects every dependency of
   `security-contract` outside the test scope, transitively;
@@ -214,8 +216,10 @@ access token is refreshed from the stored refresh token
 token's `sub`; the start is refused when that pin is not effective
 (`config/OidcPrincipalClaimGuard.java`).
 
-**The permission check.** Every method of the five administration resources
-declares one permission of the form `platform.<object>.<act>` and addresses
+**The permission check.** Every public method of the five administration
+resources (`admin/AdminConnectorResource.java`, `admin/AdminOverviewResource.java`,
+`admin/AdminScopesResource.java`, `admin/AdminSettingsResource.java`,
+`admin/AdminUsersResource.java`) declares one permission of the form `platform.<object>.<act>` and addresses
 the tenant (`@PermissionsAllowed` with
 `backend/security-quarkus/src/main/java/ai/kumbuka/security/quarkus/ScopelessPermission.java`
 in the resources; `admin/PlatformPermission.java`). The check decides it
@@ -320,8 +324,8 @@ installation. Flyway's history table `flyway_schema_history` is moved into
 `platform` by that upgrade step, not by a migration
 (`V23__relocate_to_platform.sql`, header; `deploy/upgrade/README.md`).
 
-**Tenancy in the store.** Every table carries `tenant_id`; row-level security
-is enabled and forced on each, with a policy that compares `tenant_id` with
+**Tenancy in the store.** Each of the nine tables the chain creates (the table
+above) carries `tenant_id`; row-level security is enabled and forced on each, with a policy that compares `tenant_id` with
 `current_setting('app.tenant_id', true)` and so matches no row when nothing
 bound a tenant (`V3__tenancy_rls.sql`, `V6`, `V14`, `V16`, `V26`). The ORM
 filters on the tenant as a second layer (`application.properties`,
@@ -413,8 +417,8 @@ same classes, and a GitHub release carries the section
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and component tests (Surefire, 42 classes `*Test` in `server`, 15 in `security-quarkus`, 4 in `security-contract`) | logic, resources with mocked collaborators, the binding in small Quarkus applications, the architecture rules | `backend/server/src/test/java/ai/kumbuka/`, `backend/security-quarkus/src/test/java/`, `backend/security-contract/src/test/java/` |
-| Integration tests (Failsafe, 16 classes `*IT` in `server`) | calls and statements against a real PostgreSQL started by Quarkus Dev Services or Testcontainers | `backend/server/src/test/java/ai/kumbuka/` (`backend/server/pom.xml`, `maven-failsafe-plugin`, profile `integration`) |
+| Unit and component tests (Surefire; at this commit 42 classes `*Test` in `server`, 15 in `security-quarkus`, 4 in `security-contract`) | logic, resources with mocked collaborators, the binding in small Quarkus applications, the architecture rules | `backend/server/src/test/java/ai/kumbuka/`, `backend/security-quarkus/src/test/java/`, `backend/security-contract/src/test/java/` |
+| Integration tests (Failsafe; at this commit 16 classes `*IT` in `server`) | calls and statements against a real PostgreSQL started by Quarkus Dev Services or Testcontainers | `backend/server/src/test/java/ai/kumbuka/` (`backend/server/pom.xml`, `maven-failsafe-plugin`, profile `integration`) |
 | Read-contract probes | the grants of the read contract as each service role, with red probes, against throwaway PostgreSQL containers | `deploy/read-contract/test/read-contract-probe.sh`, [deploy/read-contract/README.md](../../deploy/read-contract/README.md) |
 | Upgrade probe | the relocation of the Flyway history | `deploy/upgrade/test/stage-f-probe.sh` |
 | Mutation tests | the plain unit tests of a listed set of classes, on request | `backend/server/pom.xml`, profile `mutation` |
@@ -501,7 +505,9 @@ documentation fragment (`.github/workflows/docs-fragment-check.yml`).
   (`boundary/MemoryEngineIsOutOfTheCoreTest.java`); `deploy/read-contract/README.md`
   names two objects of the read contract, while `V26` added `platform.tag_access`.
   Several records under `docs/adr/` describe the memory engine that left the
-  server. Which of them are updated, and where?
+  server. `docs/adr/0010-keycloak-theme.md` and `design/keycloak/index.html`
+  point at `docs/keycloak-skin-handoff.md`, a design handover removed from
+  `docs/` as working material. Which of them are updated, and where?
 - **The waitlist table.** `waitlist/WaitlistIntakeResource.java` inserts into
   `ops.waitlist_entry`, which no migration of this repository creates; the
   test creates a copy of its shape (`waitlist/WaitlistIntakeIT.java`). Where
