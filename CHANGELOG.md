@@ -25,5 +25,5 @@ not listed here; where one has a GitHub release, that describes it.
   vulnerabilities: brotli4j 1.24.0 and its native library native-linux-x86_64
   1.24.0, replacing 1.23.0 (GHSA-x524-jrqf-vwq6, critical, fixed in 1.24.0),
   and parsson 1.1.9, replacing 1.1.7 (CVE-2026-9563, high, fixed in 1.1.8).
-- From this version on, the text of each GitHub release is taken from its
+- From this version on, the text of each GitHub release begins with its
   section in this file, and a release tag without its section is refused.
