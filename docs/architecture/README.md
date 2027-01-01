@@ -280,8 +280,13 @@ cannot log in and holds `SELECT` on the columns `tenant_id` and `alias` of
 `platform.scope_access` itself for the scope set of the facts of a call and
 for the tag vocabulary (`repo/ScopeAccessRepository.java`,
 `repo/TagRepository.java`). The measurements that shaped the contract and the
-shell probes that check its grants are in
-[deploy/read-contract/README.md](../../deploy/read-contract/README.md).
+shell probes are in
+[deploy/read-contract/README.md](../../deploy/read-contract/README.md); the
+probes check `platform.scope_access` and `platform.tenant_id_by_alias` as each
+role, with red probes (`deploy/read-contract/test/read-contract-probe.sh`), and
+do not cover `platform.tag_access`. The grants of `platform.tag_access` are
+checked by the integration test
+`backend/server/src/test/java/ai/kumbuka/repo/TagVocabularyIT.java`.
 
 **Self-description.** `GET /api/version` answers the name of the running
 application, its version and the version of this module
@@ -419,7 +424,8 @@ same classes, and a GitHub release carries the section
 |---|---|---|
 | Unit and component tests (Surefire; at this commit 42 classes `*Test` in `server`, 15 in `security-quarkus`, 4 in `security-contract`) | logic, resources with mocked collaborators, the binding in small Quarkus applications, the architecture rules | `backend/server/src/test/java/ai/kumbuka/`, `backend/security-quarkus/src/test/java/`, `backend/security-contract/src/test/java/` |
 | Integration tests (Failsafe; at this commit 16 classes `*IT` in `server`) | calls and statements against a real PostgreSQL started by Quarkus Dev Services or Testcontainers | `backend/server/src/test/java/ai/kumbuka/` (`backend/server/pom.xml`, `maven-failsafe-plugin`, profile `integration`) |
-| Read-contract probes | the grants of the read contract as each service role, with red probes, against throwaway PostgreSQL containers | `deploy/read-contract/test/read-contract-probe.sh`, [deploy/read-contract/README.md](../../deploy/read-contract/README.md) |
+| Read-contract probes | `platform.scope_access` and `platform.tenant_id_by_alias` as each role, with red probes, against throwaway PostgreSQL containers; not `platform.tag_access` | `deploy/read-contract/test/read-contract-probe.sh`, [deploy/read-contract/README.md](../../deploy/read-contract/README.md) |
+| Grants of `platform.tag_access` (Failsafe) | `SELECT` on the view and no privilege on `platform.tag` for each service role, asked of the catalogue and measured as the role | `backend/server/src/test/java/ai/kumbuka/repo/TagVocabularyIT.java` |
 | Upgrade probe | the relocation of the Flyway history | `deploy/upgrade/test/stage-f-probe.sh` |
 | Mutation tests | the plain unit tests of a listed set of classes, on request | `backend/server/pom.xml`, profile `mutation` |
 

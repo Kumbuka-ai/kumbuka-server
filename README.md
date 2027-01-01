@@ -83,8 +83,10 @@ than re-implementing them.
 - **Browser holds no tokens.** The console signs in through the server as a
   backend-for-frontend; the server keeps the OIDC session and issues an
   HttpOnly cookie.
-- **Immutable migrations.** Flyway migrations, once applied, are never edited;
-  a CI gate fails any pull request that changes one.
+- **Immutable migrations.** A CI gate fails any pull request that modifies,
+  deletes, renames or retypes a migration that existed at the last release tag
+  reachable from the head; a migration added after that tag is not covered
+  ([`migration-immutability.yml`](.github/workflows/migration-immutability.yml)).
 
 ## How it works
 
@@ -330,7 +332,7 @@ mvn -B -ntp verify -Pintegration    # plus the *IT integration tests
 |---|---|---|
 | Unit and component | `src/test/java/**/*Test.java` (Surefire) | Quarkus test runtime; PostgreSQL via Dev Services where a test needs a database |
 | Integration | `src/test/java/**/*IT.java` (Failsafe, profile `integration`) | Real PostgreSQL containers; the tenancy and read-contract tests run under the service roles and their grants |
-| Read-contract probes | [`deploy/read-contract/`](deploy/read-contract/README.md) | Shell probes that migrate throwaway PostgreSQL containers and check every grant of the read contract, including red probes |
+| Read-contract probes | [`deploy/read-contract/`](deploy/read-contract/README.md) | Shell probes that migrate throwaway PostgreSQL containers and check `platform.scope_access` and `platform.tenant_id_by_alias` as each role, including red probes; the grants of `platform.tag_access` are checked by the integration test `backend/server/src/test/java/ai/kumbuka/repo/TagVocabularyIT.java` |
 
 Boundary tests also run on every build: one fails if code of the former
 memory engine reappears in this service (`MemoryEngineIsOutOfTheCoreTest`),
